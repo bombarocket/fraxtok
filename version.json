@@ -3,5 +3,5 @@
     "sha256":  "DF6352707AFC25A5CA5F66A1D663CAE2F9D0AA6AE91E4E57E0E26821A4479A52",
     "build":  30,
     "version":  "v30",
-    "notes":  "Обновление v30 (TikTok You 5.2 / 47.9.3): быстрое визуальное клонирование повторяющихся баннеров в длинных видео без лишних API-запросов, улучшенный локальный анализатор (якоря из описания + нечёткий поиск Левенштейна/фонетика + 3-классовое окно + подгонка границ по RMS-паузам), быстрый повтор при MAX_TOKENS, выравнивание меток по полосе прогресса."
+    "notes":  "Global Update v30 (TikTok You 5.2 / 47.9.3): long-video ad \u0026 HEVC fixes, MM:SS timestamp fix, English prompts + MEDIUM res, visual banner repeat cloning, and upgraded local anchor/RMS detector. / Глобальное обновление v30 (база 5.2): фикс длинных видео и HEVC, клонирование баннеров, умный локальный поиск по описанию и RMS-паузам."
 }
