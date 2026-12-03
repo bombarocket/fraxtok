@@ -1,7 +1,7 @@
 {
-    "apkUrl":  "https://github.com/bombarocket/tiktok-you-updates/releases/download/v29/TikTok_You-5.2-47.9.3.apk",
-    "sha256":  "9C04FC2AE7BE65C1478D526C107F52D373C5ECCB5C33614FCFBE4C0388440F85",
-    "build":  29,
-    "version":  "v29",
-    "notes":  "Обновление базы на TikTok You 5.2 (47.9.3) и глобальный фикс пропуска рекламы: исправлен парсинг MM:SS-\u003eсекунд, улучшены английские промпты и проверка баннеров/ботов/цен, отключено принудительное сжатие HEVC на Wi-Fi и keyframe-пропуск в CompactFrames, поддержка длинных роликов до 60 минут."
+    "apkUrl":  "https://github.com/bombarocket/tiktok-you-updates/releases/download/v30/TikTok_You-5.2-47.9.3.apk",
+    "sha256":  "DF6352707AFC25A5CA5F66A1D663CAE2F9D0AA6AE91E4E57E0E26821A4479A52",
+    "build":  30,
+    "version":  "v30",
+    "notes":  "Обновление v30 (TikTok You 5.2 / 47.9.3): быстрое визуальное клонирование повторяющихся баннеров в длинных видео без лишних API-запросов, улучшенный локальный анализатор (якоря из описания + нечёткий поиск Левенштейна/фонетика + 3-классовое окно + подгонка границ по RMS-паузам), быстрый повтор при MAX_TOKENS, выравнивание меток по полосе прогресса."
 }
