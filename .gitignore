@@ -1,0 +1,14 @@
+*.apk
+*.idsig
+*.p12
+*.jks
+*.keystore
+*.class
+*.dex
+secrets/
+gemini-key.txt
+.ag_buf.txt
+build/
+out/
+.DS_Store
+Thumbs.db

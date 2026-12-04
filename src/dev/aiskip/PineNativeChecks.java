@@ -1,0 +1,30 @@
+package dev.aiskip;
+import java.lang.reflect.*;import java.util.*;
+/** Development-only functional checks on synthetic objects; private preference gate. */
+final class PineNativeChecks {
+ static int count;static StringBuilder result;static Class<?> type(String name)throws Exception{return Class.forName(name,true,Bridge.context.getClassLoader());}
+ static void check(boolean condition,String text){if(!condition)throw new AssertionError(text);count++;result.append("OK ").append(text).append('\n');}
+ static Field field(Class<?> type,String name)throws Exception{for(Class<?> c=type;c!=null;c=c.getSuperclass())try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f;}catch(NoSuchFieldException ignored){}throw new NoSuchFieldException(name);}
+ static void run(){if(Bridge.prefs==null||!Bridge.prefs.getBoolean("debug_native_checks",false))return;count=0;result=new StringBuilder();try{
+  Class<?> settings=type("com.bytedance.ies.abmock.SettingsManager");
+  int auto=((Number)settings.getMethod("LJ",String.class,int.class).invoke(null,"fyp_auto_scroll",0)).intValue();check(auto==1,"original auto-scroll override executes");
+  String date=(String)settings.getMethod("LJI",String.class,String.class).invoke(null,"feed_title_timestamp_trial","");check("v3".equals(date),"original publication date override executes");
+  Class<?> image=type("com.ss.android.ugc.aweme.feed.model.PhotoModeImageUrlModel"),info=type("com.ss.android.ugc.aweme.feed.model.PhotoModeImageInfo"),url=type("com.ss.android.ugc.aweme.base.model.UrlModel");
+  Object clean=url.newInstance(),watermarked=url.newInstance();url.getMethod("setUrlList",List.class).invoke(clean,Collections.singletonList("https://example.invalid/clean-photo.jpg"));url.getMethod("setUrlList",List.class).invoke(watermarked,Collections.singletonList("https://example.invalid/watermarked-photo.jpg"));
+  Object photo=image.newInstance();field(image,"displayImageNoWatermark").set(photo,clean);field(image,"ownerWatermarkImage").set(photo,watermarked);field(image,"userWatermarkImage").set(photo,watermarked);Object photos=info.newInstance();field(info,"imageList").set(photos,new ArrayList<>(Collections.singletonList(photo)));info.getMethod("getImageList").invoke(photos);
+  check(url.getMethod("getUrlList").invoke(field(image,"ownerWatermarkImage").get(photo)).equals(url.getMethod("getUrlList").invoke(clean))&&url.getMethod("getUrlList").invoke(field(image,"userWatermarkImage").get(photo)).equals(url.getMethod("getUrlList").invoke(clean)),"original photo hook selects the clean image for both download variants");
+  Class<?> bridge=type("com.windukk.hook.HookBridge");Map<?,?> hooks=(Map<?,?>)field(bridge,"HOOKS").get(null);int constructors=0;for(Object member:hooks.keySet())if(member instanceof Constructor)constructors++;check(constructors>0,"constructor hooks have valid original-method backups");result.append("Original constructor hooks=").append(constructors).append('\n');
+  for(String name:new String[]{"com.ss.android.ugc.trill.download.configuration.AwemeVideoDownloadConfiguration","com.ss.android.ugc.aweme.story.feed.immersive.digg.ImmersiveStoryDiggAssem","com.ss.android.ugc.aweme.story.feed.immersive.component.StoryShareComponent"}){boolean active=false;for(Object entry:hooks.keySet())if(entry instanceof Method&&((Method)entry).getDeclaringClass().getName().equals(name)){top.canyie.pine.Pine.HookRecord record=top.canyie.pine.Pine.getHookRecord(top.canyie.pine.Pine.getArtMethod((Method)entry));if(record.backup!=null&&top.canyie.pine.Pine.getArtMethod(record.backup)!=record.artMethod)active=true;}check(active,"active original trampoline: "+name);}
+  storyCounts();
+  finish("PASS "+count+" native mod checks\n"+result);
+ }catch(Throwable error){while(error.getCause()!=null)error=error.getCause();finish("FAIL "+android.util.Log.getStackTraceString(error)+"\n"+result);}finally{Bridge.prefs.edit().putBoolean("debug_native_checks",false).apply();}}
+ static void finish(String text){Bridge.prefs.edit().putString("native_checks_result",text).apply();android.util.Log.i("AISkipPine",text);}
+ public static final class CountState {public String LIZ="123";}
+ static void storyCounts()throws Exception{
+  Class<?> kg=type("Z.kg"),digg=type("com.ss.android.ugc.aweme.story.feed.immersive.digg.ImmersiveStoryDiggAssem"),share=type("com.ss.android.ugc.aweme.story.feed.immersive.component.StoryShareComponent");Object likes=digg.newInstance(),shares=share.newInstance();android.widget.TextView likeView=new android.widget.TextView(Bridge.context),shareView=new android.widget.TextView(Bridge.context);Map likesViews=(Map)field(kg,"a").get(null),shareViews=(Map)field(kg,"b").get(null),likeValues=(Map)field(kg,"c").get(null),shareValues=(Map)field(kg,"d").get(null);likesViews.put(likes,likeView);shareViews.put(shares,shareView);
+  try{
+   Class<?> observer=type("kotlin.jvm.internal.AFwS262S0000000_30_I1");Method update=observer.getDeclaredMethod("invoke$65",observer,Object.class,Object.class);update.setAccessible(true);try{update.invoke(null,null,likes,new CountState());}catch(InvocationTargetException expected){}check("123".contentEquals(likeView.getText()),"story like count updates through the original native callback");
+   Class<?> aweme=type("com.ss.android.ugc.aweme.feed.model.Aweme"),stats=type("com.ss.android.ugc.aweme.feed.model.AwemeStatistics"),params=type("com.ss.android.ugc.aweme.feed.model.VideoItemParams");Object item=aweme.newInstance(),statistics=stats.newInstance(),parameters=params.newInstance();stats.getMethod("setShareCount",long.class).invoke(statistics,42L);aweme.getMethod("setStatistics",stats).invoke(item,statistics);params.getMethod("setAweme",aweme).invoke(parameters,item);try{share.getMethod("l4",Object.class).invoke(shares,parameters);}catch(InvocationTargetException expected){}check("42".contentEquals(shareView.getText()),"story share count updates through the original native callback");
+  }finally{likesViews.remove(likes);shareViews.remove(shares);likeValues.remove(likes);shareValues.remove(shares);}
+ }
+}

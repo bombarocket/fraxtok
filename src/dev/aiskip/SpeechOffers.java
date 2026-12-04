@@ -1,0 +1,133 @@
+package dev.aiskip;
+import java.util.*;
+
+/** Conservative literal offers + 3-class sliding window + metadata anchor fuzzy match + RMS pause snapping. */
+final class SpeechOffers {
+ static final class Word {final String text;final double start,end,confidence;Word(String t,double s,double e,double c){text=t.toLowerCase(Locale.ROOT).replace('ё','е');start=s;end=e;confidence=c;}}
+ static final class Mark {final double start,end;final String evidence;final boolean strong;Mark(double s,double e,String t){this(s,e,t,false);}Mark(double s,double e,String t,boolean strong){start=s;end=e;evidence=t;this.strong=strong;}}
+ static final Map<String,java.util.regex.Pattern> PATTERNS=new java.util.concurrent.ConcurrentHashMap<>();
+ static final String ACTION="введи(?:те)?|вводи(?:те)?|используй(?:те)?|применяй(?:те)?|забирай(?:те)?|получи(?:те)?|получай(?:те)?|переходи(?:те)?|перейди(?:те)?|скачай(?:те)?|скачивай(?:те)?|установи(?:те)?|покупай(?:те)?|закажи(?:те)?|заказывай(?:те)?|пополни(?:те)?|пополняй(?:те)?|активируй(?:те)?|регистрируйся|зарегистрируйся|выводи(?:те)?|зарабатывай(?:те)?|вложи(?:те)?|открывай(?:те)?|залетай(?:те)?|кликай(?:те)?|жми(?:те)?|нажми(?:те)?|подключай(?:те)?|подключи(?:те)?|оформляй(?:те)?|выбивай(?:те)?|крути(?:те)?|улучшай(?:те)?|улучши(?:те)?|апгрейди(?:те)?|пробуй(?:те)?|попробуй(?:те)?|пиши(?:те)?|напиши(?:те)?|набери(?:те)?|ищи(?:те)?|советую|рекомендую";
+ static final String CLASS_A=ACTION+"|ссылк\\p{L}*|шапк\\p{L}*|описани\\p{L}*|закреп\\p{L}*|профил\\p{L}*";
+ static final String CLASS_B="бот\\p{L}*|телеграм\\p{L}*|тг|канал\\p{L}*|приложени\\p{L}*|сайт\\p{L}*|сервер\\p{L}*|розыгрыш\\p{L}*|впн|vpn|игр\\p{L}*|сервис\\p{L}*|магазин\\p{L}*|кейс\\p{L}*|дроп\\p{L}*|скин\\p{L}*|апгрейд\\p{L}*|маркетплейс\\p{L}*";
+ static final String CLASS_C="промокод\\p{L}*|промо|бесплатн\\p{L}*|скидк\\p{L}*|бонус\\p{L}*|халяв\\p{L}*|кэшб\\p{L}*|кешб\\p{L}*|подар\\p{L}*|вывод\\p{L}*|депозит\\p{L}*|баланс|рубл\\p{L}*|подписк\\p{L}*";
+ static final String NEGATED="не (?:скачивай|скачивайте|покупай|переходи|вводи|советую|рекомендую)|мошенник\\p{L}*|развод|обманули|навязыва\\p{L}*|остерегай\\p{L}*|фейк\\p{L}*|вирус\\p{L}*";
+
+ static boolean has(String text,String expression){java.util.regex.Pattern p=PATTERNS.get(expression);if(p==null){p=java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}_])(?:"+expression+")(?![\\p{L}\\p{N}_])");PATTERNS.put(expression,p);}return p.matcher(text).find();}
+
+ static int editDistance(String a,String b){
+  int n=a.length(),m=b.length();
+  if(Math.abs(n-m)>2)return 99;
+  int[] dp=new int[m+1];
+  for(int j=0;j<=m;j++)dp[j]=j;
+  for(int i=1;i<=n;i++){
+   int prev=dp[0];dp[0]=i;
+   for(int j=1;j<=m;j++){
+    int tmp=dp[j];
+    dp[j]=a.charAt(i-1)==b.charAt(j-1)?prev:1+Math.min(prev,Math.min(dp[j],dp[j-1]));
+    prev=tmp;
+   }
+  }
+  return dp[m];
+ }
+
+ static String phonetic(String s){
+  StringBuilder out=new StringBuilder();
+  String t=s.toLowerCase(Locale.ROOT).replace("sh","ш").replace("ch","ч").replace("zh","ж").replace("ya","я").replace("yu","ю").replace("oo","у").replace("ee","и");
+  for(int i=0;i<t.length();i++){
+   char c=t.charAt(i);
+   switch(c){
+    case 'a':case 'а':out.append('a');break;case 'b':case 'б':out.append('b');break;
+    case 'v':case 'в':out.append('v');break;case 'g':case 'г':out.append('g');break;
+    case 'd':case 'д':out.append('d');break;case 'e':case 'е':case 'ё':case 'э':out.append('e');break;
+    case 'z':case 'з':out.append('z');break;case 'i':case 'y':case 'и':case 'й':case 'ы':out.append('i');break;
+    case 'k':case 'c':case 'q':case 'к':out.append('k');break;case 'l':case 'л':out.append('l');break;
+    case 'm':case 'м':out.append('m');break;case 'n':case 'н':out.append('n');break;
+    case 'o':case 'о':out.append('o');break;case 'p':case 'п':out.append('p');break;
+    case 'r':case 'р':out.append('r');break;case 's':case 'с':out.append('s');break;
+    case 't':case 'т':out.append('t');break;case 'u':case 'у':out.append('u');break;
+    case 'f':case 'ф':out.append('f');break;case 'h':case 'x':case 'х':out.append('h');break;
+    default:if(Character.isLetterOrDigit(c))out.append(c);
+   }
+  }
+  return out.toString();
+ }
+
+ static boolean matchesAnchor(List<Word> words,int from,int until,List<String> anchors){
+  if(anchors==null||anchors.isEmpty())return false;
+  for(int i=from;i<=until;i++){
+   String w=words.get(i).text.replaceAll("[^a-zа-я0-9]","");
+   if(w.length()<3)continue;
+   String pw=phonetic(w);
+   for(String anchor:anchors){
+    String pa=phonetic(anchor);
+    int limit=pa.length()>=7?2:1;
+    if(w.contains(anchor)||anchor.contains(w)&&w.length()>=4||editDistance(pw,pa)<=limit)return true;
+   }
+  }
+  return false;
+ }
+
+ static List<Mark> find(List<Word> words){return find(words,Collections.emptyList());}
+ static List<Mark> find(List<Word> words,List<String> anchors){
+  List<Mark> out=new ArrayList<>();
+  for(int at=0;at<words.size();at++){
+   Word anchor=words.get(at);
+   boolean anchorHit=matchesAnchor(words,at,at,anchors);
+   if(!anchorHit&&!has(anchor.text,"промокод\\p{L}*|бесплатн\\p{L}*|скидк\\p{L}*|бонус\\p{L}*|"+ACTION+"|впн|vpn"))continue;
+   int from=Math.max(0,at-3),until=at;while(from<at&&anchor.start-words.get(from).start>2)from++;
+   int wideFrom=Math.max(0,at-8);while(wideFrom<at&&anchor.start-words.get(wideFrom).start>4.5)wideFrom++;
+   while(until+1<words.size()&&words.get(until+1).end-anchor.start<=9&&words.get(until+1).start-words.get(until).end<1.5)until++;
+   String all=join(words,from,until),wide=join(words,wideFrom,until);
+   String context=join(words,Math.max(0,at-24),until);
+   if(has(context,NEGATED))continue;
+   boolean promo=has(all,"промокод\\p{L}*|промо код"),value=has(all,"скидк\\p{L}*|бонус\\p{L}*|бесплатн\\p{L}*|подар\\p{L}*|баланс|рублей|процент\\p{L}*|депозит\\p{L}*|вывод\\p{L}*"),
+    action=has(all,ACTION),
+    destination=has(all,"ссылк\\p{L}*|описани\\p{L}*|профил\\p{L}*|комментари\\p{L}*|поиск\\p{L}*|телеграм\\p{L}*|тг|сайт\\p{L}*|приложени\\p{L}*|магазин\\p{L}*|закреп\\p{L}*|шапк\\p{L}*|био|бот\\p{L}*"),
+    forever=has(all,"бесплатн\\p{L}*")&&has(all,"навсегда");
+   boolean product=has(all,"игр\\p{L}*|приложени\\p{L}*|сервис\\p{L}*|магазин\\p{L}*|товар\\p{L}*|заказ\\p{L}*|подписк\\p{L}*|курс\\p{L}*|кейс\\p{L}*|дроп\\p{L}*|апгрейд\\p{L}*|скин\\p{L}*|подар\\p{L}*|баланс|впн|vpn|бот\\p{L}*"),
+    transaction=has(all,"скачай(?:те)?|скачивай(?:те)?|установи(?:те)?|покупай(?:те)?|закажи(?:те)?|заказывай(?:те)?|пополни(?:те)?|активируй(?:те)?|подключай(?:те)?|подключи(?:те)?|открывай(?:те)?"),
+    ownedPromo=promo&&(value||action)&&has(all,"по (?:моему|нашему) промокод\\p{L}*|даст|дает|дарит"),
+    serviceInvite=action&&destination&&product,
+    vpnPitch=has(wide,"впн|vpn")&&has(wide,"поэтому\\s+(?:у\\s+меня|я)|у\\s+меня\\s+стоит|советую|рекомендую|подключай\\p{L}*|подключ(?:ил|и)|обходит")&&has(wide,"списк\\p{L}*|блокировк\\p{L}*|глушилк\\p{L}*|сбоев|телеграм\\p{L}*|тг|ссылк\\p{L}*|профил\\p{L}*|описани\\p{L}*|шапк\\p{L}*|экран\\p{L}*|названи\\p{L}*");
+   boolean clsA=has(all,CLASS_A),clsB=has(all,CLASS_B),clsC=has(all,CLASS_C);
+   int classes=(clsA?1:0)+(clsB?1:0)+(clsC?1:0);
+   boolean descAnchorOffer=(anchorHit||matchesAnchor(words,from,until,anchors))&&classes>=1&&(clsA||clsC||(clsB&&action));
+   boolean threeClass=clsA&&clsB&&clsC;
+   if(!(promo&&action&&value||action&&destination&&value||transaction&&destination&&product||serviceInvite||ownedPromo||vpnPitch||forever&&destination&&has(all,"введи|вводи|поиск\\p{L}*")||descAnchorOffer||threeClass))continue;
+   int start=at;
+   if(vpnPitch){for(int i=wideFrom;i<at;i++)if(has(words.get(i).text,"поэтому|стоит|советую|рекомендую|подключай\\p{L}*|подключ(?:ил|и)|обходит|белые|блокировк\\p{L}*|глушилк\\p{L}*")){start=i;break;}}
+   else if(at>0&&anchor.start-words.get(at-1).end<.25&&has(words.get(at-1).text,"включи|скачай|забирай|используй|активируй|переходи|залетай|подключай|вводи|ищи|жми"))start=at-1;
+   int end=until;for(int i=at;i<=until;i++)if(i>at+3&&words.get(i).start-words.get(i-1).end>.6){end=i-1;break;}
+   for(int i=at+3;i<=end;i++)if(has(words.get(i).text,"круто|ладно|значит|хорошо|короче")||i+1<=end&&has(join(words,i,i+1),"ну что|ну все|а теперь|так вот")){end=i-1;break;}
+   double begin=words.get(start).start,finish=words.get(end).end;
+   if(finish-begin<1||finish-begin>16)continue;double conf=0;for(int i=start;i<=end;i++)conf+=words.get(i).confidence;double avgConf=conf/(end-start+1);if(avgConf<.45)continue;
+   boolean strong=avgConf>=.72&&(finish-begin)>=1.5&&(finish-begin)<=15&&((promo&&value&&action)||(action&&destination&&value)||(transaction&&destination&&product)||(serviceInvite&&avgConf>=.75)||vpnPitch||forever&&destination||descAnchorOffer&&classes>=2||threeClass);
+   Mark mark=new Mark(begin,finish,join(words,start,end),strong);
+   if(!out.isEmpty()&&begin<=out.get(out.size()-1).end+.3){Mark previous=out.get(out.size()-1);out.set(out.size()-1,new Mark(previous.start,Math.max(previous.end,finish),previous.evidence,previous.strong||strong));}else out.add(mark);
+  }
+  return out;
+ }
+
+ static List<Mark> refineBoundaries(List<Mark> marks,double[] rms,double bucketSec,double totalSec){
+  if(marks==null||marks.isEmpty()||rms==null||rms.length<5||bucketSec<=0)return marks;
+  double[] sorted=rms.clone();Arrays.sort(sorted);
+  double median=sorted[sorted.length/2];
+  double silenceThresh=Math.max(120,median*.35);
+  List<Mark> out=new ArrayList<>(marks.size());
+  for(Mark m:marks){
+   double ns=snap(rms,bucketSec,m.start,-1.5,0.4,silenceThresh,0,totalSec);
+   double ne=snap(rms,bucketSec,m.end,-0.4,1.5,silenceThresh,0,totalSec);
+   if(ne-ns>=1.0&&ne-ns<=18.0)out.add(new Mark(ns,ne,m.evidence,m.strong));else out.add(m);
+  }
+  return out;
+ }
+ private static double snap(double[] rms,double step,double t,double minOff,double maxOff,double thresh,double loBound,double hiBound){
+  int lo=Math.max(0,(int)Math.floor((t+minOff)/step));
+  int hi=Math.min(rms.length-1,(int)Math.ceil((t+maxOff)/step));
+  int best=-1;double bestDist=Double.MAX_VALUE;
+  for(int i=lo;i<=hi;i++)if(rms[i]<=thresh){double d=Math.abs(i*step-t);if(d<bestDist){bestDist=d;best=i;}}
+  if(best>=0){double snapped=best*step;if(snapped>=loBound&&snapped<=hiBound)return snapped;}
+  return t;
+ }
+ static String join(List<Word> w,int a,int b){StringBuilder text=new StringBuilder();for(int i=a;i<=b;i++){if(text.length()>0)text.append(' ');text.append(w.get(i).text);}return text.toString();}
+}

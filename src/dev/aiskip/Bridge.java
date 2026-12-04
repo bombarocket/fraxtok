@@ -1,0 +1,147 @@
+package dev.aiskip;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.lang.ref.WeakReference;
+import java.lang.reflect.*;
+import java.util.*;
+
+public final class Bridge {
+ static final Handler MAIN=new Handler(Looper.getMainLooper());
+ static volatile Context context; static volatile SharedPreferences prefs;
+ static volatile String status="";static String statusText(){return status.isEmpty()?I18n.t("Добавь ключ Gemini в настройках","Add your Gemini API key in settings"):status;}
+ static volatile WeakReference<Activity> activity=new WeakReference<>(null);
+ static volatile List<?> feed=Collections.emptyList(); static Object lastFeed;
+ static final SkipPolicy POLICY=new SkipPolicy(); static volatile String currentId="";
+ static WeakReference<Object> controller=new WeakReference<>(null);
+ static String chipTag="";static TextView chip;static long lastTick;static long lastDuration,lastLocalRetry;static volatile long lastPosition,lastPositionAt;
+ static boolean initialized,initQueued,lifecycleRegistered;
+ static void registerLifecycle(Application app){
+  if(lifecycleRegistered||app==null)return;
+  lifecycleRegistered=true;
+  app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
+   public void onActivityCreated(Activity a,Bundle b){if(activity.get()==null)activity=new WeakReference<>(a);}
+   public void onActivityStarted(Activity a){if(activity.get()==null)activity=new WeakReference<>(a);}
+   public void onActivityResumed(Activity a){activity=new WeakReference<>(a);MAIN.post(()->{ModUi.attach(a);Updater.onResume(a);});}
+   public void onActivityPaused(Activity a){if(activity.get()==a){activity=new WeakReference<>(null);hideChip();}}
+   public void onActivityStopped(Activity a){} public void onActivitySaveInstanceState(Activity a,Bundle b){} public void onActivityDestroyed(Activity a){}
+  });
+ }
+ static Activity recoverActivity(){
+  Activity current=activity.get();
+  if(current!=null&&!current.isFinishing())return current;
+  try{
+   Class<?> at=Class.forName("android.app.ActivityThread");
+   Object thread=at.getMethod("currentActivityThread").invoke(null);
+   Object map=thread==null?null:field(thread,"mActivities");
+   if(map instanceof Map){
+    for(Object rec:((Map<?,?>)map).values()){
+     if(rec==null)continue;
+     Object paused=field(rec,"paused");
+     Object act=field(rec,"activity");
+     if(act instanceof Activity&&!((Activity)act).isFinishing()&&Boolean.FALSE.equals(paused)){
+      activity=new WeakReference<>((Activity)act);
+      return (Activity)act;
+     }
+    }
+   }
+  }catch(Throwable ignored){}
+  return activity.get();
+ }
+ public static synchronized void init(Application app,Context base){
+  registerLifecycle(app);
+  if(initialized||initQueued)return;
+  initQueued=true;MAIN.post(()->initialize(app,base));
+ }
+ private static synchronized void initialize(Application app,Context base){
+  if(initialized)return;
+  try{context=base.getApplicationContext();if(context==null)context=base;prefs=context.getSharedPreferences("ttmod_ai_skip",0);initialized=true;
+   if(!prefs.getBoolean("data_saver_v1",false))prefs.edit().putInt("ahead",0).putBoolean("cloud_on_metered",false).putBoolean("data_saver_v1",true).apply();
+   if(!prefs.getBoolean("network_auto_v7",false))prefs.edit().putInt("ahead",Math.max(1,prefs.getInt("ahead",0))).putBoolean("cloud_on_metered",true).putBoolean("economy",true).putBoolean("network_auto_v7",true).apply();
+   if(!prefs.getBoolean("quota_policy_v10",false)){android.content.SharedPreferences.Editor edit=prefs.edit().putBoolean("quota_policy_v10",true).putBoolean("save_requests",true);if(!FreeModels.google(prefs.getString("model","gemini-3.1-flash-lite")))edit.putString("model","gemini-3.1-flash-lite");edit.apply();}
+   if(!prefs.getBoolean("speech_mode_v14",false))prefs.edit().putBoolean("local_speech",false).putBoolean("local_on_quota",true).putBoolean("speech_mode_v14",true).apply();
+   if(!prefs.getBoolean("local_v24",false))prefs.edit().putBoolean("local_visual",true).putBoolean("local_auto",true).putBoolean("local_on_quota",true).putBoolean("local_v24",true).apply();
+   status=OfflineSpeech.selected()?I18n.t("Без API: готов к локальной речи","Offline mode: ready for local speech"):prefs.getBoolean("local_visual",true)?I18n.t("Готов к локальной проверке","Ready for local banner check"):Providers.key().isEmpty()?I18n.t("Добавь ключ выбранного сервиса","Add API key for selected provider"):I18n.t("Готов к анализу","Ready to analyze");
+   registerLifecycle(app);
+   recoverActivity();
+   MAIN.postDelayed(NativeDiagnostics::run,1500);
+   MAIN.postDelayed(()->Updater.check(false),4000);
+   if(prefs.getBoolean("debug_local_probe",false))MAIN.postDelayed(LocalProbe::start,5000);
+   if(!OfflineSpeech.selected()&&!prefs.getBoolean("debug_speech_probe",false)&&(!prefs.getBoolean("local_visual",true)||prefs.getBoolean("cloud_fallback",true)))ModelCatalog.refresh(false);
+   if(prefs.getBoolean("debug_speech_probe",false))MAIN.postDelayed(SpeechProbe::start,3000);
+  }catch(Throwable t){initialized=false;android.util.Log.e("AISkip","Initialization failed: "+t.getClass().getSimpleName());for(StackTraceElement frame:t.getStackTrace())android.util.Log.e("AISkip","  at "+frame);}
+ }
+ static boolean enabled(){return prefs!=null&&prefs.getBoolean("enabled",true)&&(OfflineSpeech.selected()||prefs.getBoolean("local_visual",true)||!Providers.key().isEmpty());}
+ static void reportFailure(String id,String message){
+  prefs.edit().putString("last_error",message).putLong("last_error_time",System.currentTimeMillis()).apply();
+  if(!id.equals(currentId))return;status=message;
+  if(prefs.getBoolean("error_messages",true))MAIN.post(()->{if(id.equals(currentId)&&recoverActivity()!=null)showChip("error:"+id,I18n.t("Анализ: ","Analysis: ")+message,()->{Activity a=recoverActivity();if(a!=null)Toast.makeText(a,message,Toast.LENGTH_LONG).show();},6500);});
+ }
+ public static void onFeed(Object response){
+  if(NativeDiagnostics.probing)return;
+  NativeFeed.prepare(response);
+  try{Object value=field(response,"items");if(value instanceof List&&lastFeed!=value){lastFeed=value;feed=new ArrayList<>((List<?>)value);}}catch(Throwable ignored){}
+ }
+ public static void onProgress(Object player,String source,long position,long duration){
+  if(LocalProbe.busy)return;
+  if(activity.get()==null)MAIN.post(()->{Activity a=recoverActivity();if(a!=null)Updater.onResume(a);});
+  try{
+   if(!enabled()||duration<=0)return;
+   Object aweme=getAweme(player);if(aweme==null)return;
+   String id=String.valueOf(call(aweme,"getAid"));if(id.isEmpty()||id.equals("null"))return;
+   Object video=call(aweme,"getVideo");if(video==null)return;
+   long modelDuration=((Number)call(video,"getDuration")).longValue();
+   if(Math.abs(duration-modelDuration)>1500)return;
+   if(source!=null&&!source.isEmpty()&&!id.equals(source)){
+    Object address=call(video,"getProperPlayAddr");Object sid=address==null?null:call(address,"getSourceId");if(!source.equals(sid))return;
+   }
+   long now=SystemClock.elapsedRealtime();boolean changed=!id.equals(currentId);
+   boolean networkChanged=Engine.position(id,position);
+   if(changed){currentId=id;lastLocalRetry=now;POLICY.reset(id);controller=new WeakReference<>(player);android.util.Log.i("AISkip","Focus "+id+" duration="+duration);Engine.focus(aweme,feed);MAIN.post(Bridge::hideChip);Timeline.invalidateAll();}
+   if(!changed&&now-lastTick<85)return;lastTick=now;lastDuration=duration;lastPosition=position;lastPositionAt=now;
+   if(!changed&&networkChanged)Engine.focus(aweme,feed);
+   if(!changed&&now-lastLocalRetry>15000){lastLocalRetry=now;Engine.focus(aweme,feed);}
+   Engine.Result result=Engine.get(id);
+   if(result==null){if(prefs.getBoolean("local_visual",true)&&(!prefs.getBoolean("cloud_fallback",true)||Providers.key().isEmpty())&&now-lastLocalRetry>5000){lastLocalRetry=now;Engine.focus(aweme,feed);}POLICY.update(id,position,duration,now,new SkipPolicy.Segment[0],false);return;}
+   SkipPolicy.Segment segment=POLICY.update(id,position,duration,now,result.segments,prefs.getBoolean("auto",true));
+   if(segment!=null){MAIN.post(()->seek(player,id,segment.end,duration,segment,position,true));return;}
+   SkipPolicy.Segment manual=POLICY.manual(position,duration,result.segments);
+   if(manual!=null&&(!manual.clear||manual.confidence<.9||position>manual.start+650||!prefs.getBoolean("auto",true))){
+    MAIN.post(()->{if(id.equals(currentId)&&lastPosition>=manual.start&&lastPosition<manual.end-300)showChip(id+":"+manual.start,I18n.t("Пропустить рекламу","Skip ad"),()->seek(player,id,manual.end,duration,manual,lastPosition,true),2000);});
+   }else if(chipTag.startsWith(id+":"))MAIN.post(Bridge::hideChip);
+  }catch(Throwable t){android.util.Log.w("AISkip","Playback hook: "+t.getClass().getSimpleName());}
+ }
+ static void seek(Object player,String id,long target,long duration,SkipPolicy.Segment segment,long from,boolean allowUndo){
+  try{
+   if(!id.equals(currentId)||recoverActivity()==null)return;
+   if(allowUndo&&(SystemClock.elapsedRealtime()-lastPositionAt>1500||!SkipPolicy.canSeek(segment,lastPosition,duration))){hideChip();return;}
+   Object aweme=getAweme(player);if(aweme==null||!id.equals(String.valueOf(call(aweme,"getAid"))))return;
+   Object manager=call(player,"getPlayerManager");long clampedTarget=Math.max(0,Math.min(target,duration-100));float percentage=(float)(clampedTarget*100.0/duration);
+   if(allowUndo)POLICY.noteAutoSeek(clampedTarget,SystemClock.elapsedRealtime());
+   Method method=manager.getClass().getMethod("seek",float.class);method.setAccessible(true);method.invoke(manager,percentage);
+   android.util.Log.i("AISkip","Seek "+id+" from="+from+" target="+target+" undo="+!allowUndo);
+   POLICY.suppress(segment.start);hideChip();
+   if(allowUndo){prefs.edit().putInt("skips",prefs.getInt("skips",0)+1).apply();showChip("undo:"+id,I18n.t("Реклама пропущена · Вернуть","Ad skipped · Undo"),()->{POLICY.suppress(segment.start);seek(player,id,Math.max(0,from-100),duration,segment,from,false);},4000);}
+  }catch(Throwable t){status=I18n.t("Не удалось перемотать этот ролик","Could not seek this video");android.util.Log.w("AISkip","Seek failed: "+t.getClass().getSimpleName());}
+ }
+ static void showChip(String tag,String text,Runnable action,long timeout){
+  Activity a=recoverActivity();if(a==null||a.isFinishing())return;if(tag.equals(chipTag))return;hideChip();
+  try{FrameLayout root=a.findViewById(android.R.id.content);if(root==null)return;TextView v=new TextView(a);chip=v;chipTag=tag;v.setText(text);v.setTextColor(Color.WHITE);v.setTextSize(14);v.setGravity(Gravity.CENTER);v.setPadding(dp(a,16),dp(a,10),dp(a,16),dp(a,10));GradientDrawable bg=new GradientDrawable();bg.setColor(0xED242424);bg.setCornerRadius(dp(a,18));v.setBackground(bg);v.setElevation(dp(a,8));v.setOnClickListener(x->{hideChip();action.run();});FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);lp.topMargin=dp(a,100);root.addView(v,lp);MAIN.postDelayed(()->{if(chip==v)hideChip();},timeout);}catch(Throwable ignored){}
+ }
+ static void hideChip(){if(chip!=null&&chip.getParent() instanceof ViewGroup)((ViewGroup)chip.getParent()).removeView(chip);chip=null;chipTag="";}
+ static int dp(Context c,float n){return (int)(n*c.getResources().getDisplayMetrics().density+.5f);}
+ static Object getAweme(Object player){
+  if(player==null)return null;
+  for(String name:new String[]{"LLJJLIIIJLLLLLLLZ","LLJJIJI","LJJIJ"})try{Object a=call(player,name);if(a!=null)return a;}catch(Exception ignored){}
+  return null;
+ }
+ static Object call(Object o,String name,Object...args)throws Exception{if(o==null)return null;for(Method m:o.getClass().getMethods())if(m.getName().equals(name)&&m.getParameterTypes().length==args.length){m.setAccessible(true);return m.invoke(o,args);}throw new NoSuchMethodException(name);}
+ static Object field(Object o,String name)throws Exception{for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass())try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(NoSuchFieldException ignored){}throw new NoSuchFieldException(name);}
+ static Method method(Class<?> cls,String name,Class<?>...types)throws Exception{Method m=cls.getDeclaredMethod(name,types);m.setAccessible(true);return m;}
+ static void changed(){Engine.clear();currentId="";Timeline.invalidateAll();status=enabled()?I18n.t("Настройки сохранены","Settings saved"):I18n.t("Автопропуск выключен","Auto-skip disabled");}
+}
