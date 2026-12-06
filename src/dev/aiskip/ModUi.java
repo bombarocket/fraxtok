@@ -18,7 +18,9 @@ final class ModUi {
  static final String TAG="ai-skip-settings-entry";
  static void attach(Activity a){
   if(a.getClass().getName().equals("com.ss.android.ugc.aweme.setting.ui.SettingContainerActivity")){settingsEntry(a);return;}
+  if(a.getClass().getName().equals("Z.t5")){Brand.cleanSettings(a);return;}
   if(!a.getClass().getName().equals("Z.sf"))return;
+  Brand.cleanSettings(a);Bridge.MAIN.postDelayed(()->Brand.cleanSettings(a),600);
   try{
    Object wf=Bridge.field(a,"f");if(wf==null||!wf.getClass().getName().equals("Z.wf"))return;
    Object theme=Bridge.field(wf,"b");LinearLayout root=(LinearLayout)Bridge.field(wf,"i");
@@ -39,10 +41,10 @@ final class ModUi {
    boolean dark=(a.getResources().getConfiguration().uiMode&48)==32;
    FrameLayout dock=new FrameLayout(a);dock.setTag("tt-you-settings-dock");dock.setBackgroundColor(dark?0xFF000000:0xFFF5F5F5);
    FrameLayout.LayoutParams dockLp=new FrameLayout.LayoutParams(-1,reserve,Gravity.BOTTOM);root.addView(dock,dockLp);
-   TextView button=new TextView(a);button.setText(I18n.t("Настройки мода  ›","Mod Settings  ›"));button.setTextSize(16);button.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));button.setTextColor(0xFFFFFFFF);button.setGravity(Gravity.CENTER);button.setContentDescription(I18n.t("Открыть настройки TikTok You","Open TikTok You Settings"));button.setClickable(true);button.setFocusable(true);
+   TextView button=new TextView(a);button.setText(I18n.t("Настройки мода  ›","Mod Settings  ›"));button.setTextSize(16);button.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));button.setTextColor(0xFFFFFFFF);button.setGravity(Gravity.CENTER);button.setContentDescription(I18n.t("Открыть настройки "+Brand.NAME,"Open "+Brand.NAME+" Settings"));button.setClickable(true);button.setFocusable(true);
    GradientDrawable bg=new GradientDrawable();bg.setColor(0xFFFE2B54);bg.setCornerRadius(Bridge.dp(a,14));button.setBackground(bg);
    FrameLayout.LayoutParams buttonLp=new FrameLayout.LayoutParams(-1,Bridge.dp(a,48),Gravity.TOP);buttonLp.leftMargin=Bridge.dp(a,12);buttonLp.rightMargin=Bridge.dp(a,12);buttonLp.topMargin=Bridge.dp(a,8);dock.addView(button,buttonLp);
-   button.setOnClickListener(v->{try{a.startActivity(new Intent().setClassName(a.getPackageName(),"Z.sf"));}catch(Exception e){Toast.makeText(a,I18n.t("Не удалось открыть настройки TikTok You","Could not open TikTok You settings"),Toast.LENGTH_SHORT).show();}});
+   button.setOnClickListener(v->{try{a.startActivity(new Intent().setClassName(a.getPackageName(),"Z.sf"));}catch(Exception e){Toast.makeText(a,I18n.t("Не удалось открыть настройки "+Brand.NAME,"Could not open "+Brand.NAME+" settings"),Toast.LENGTH_SHORT).show();}});
   }catch(Throwable t){android.util.Log.w("AISkip","Settings entry: "+t.getClass().getSimpleName());}
  }
  static LinearLayout card(Object theme)throws Exception{return (LinearLayout)Bridge.method(theme.getClass(),"c").invoke(theme);}
@@ -78,6 +80,7 @@ final class ModUi {
      main.addView(toggle(a,theme,I18n.t("Экономить токены на мобильной сети","Save tokens on mobile data"),"economy",true));
      main.addView(toggle(a,theme,I18n.t("Показывать ошибки анализа","Show analysis error chips"),"error_messages",true));
      main.addView(toggle(a,theme,I18n.t("Проверять обновления мода","Check for mod updates"),"auto_update_check",true));
+     main.addView(toggle(a,theme,I18n.t("Анонимная статистика (раз в день, без данных)","Anonymous usage count (once a day, no data)"),"anon_stats",true));
      note(a,theme,body,I18n.t(
       "Для коротких рекламных баннеров уточняется появление и исчезновение картинки, включая её анимацию. Название бренда или логотип на одежде сами по себе больше не считаются рекламным предложением. Старые отметки с неподтверждёнными границами остаются ручными до новой проверки.",
       "Short animated sponsor banners are aligned to their exact entrance and exit frames. Bare brand names or clothing logos alone are ignored. Older unverified markers stay manual until re-scanned."

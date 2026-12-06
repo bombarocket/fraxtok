@@ -10,8 +10,8 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=32;
- static final String MOD_VERSION="v32";
+ static final int MOD_BUILD=33;
+ static final String MOD_VERSION="v33";
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/tiktok-you-updates/main/version.json";
  static volatile boolean checking;
  static volatile Info pending;
@@ -107,7 +107,7 @@ final class Updater {
   try{
    String msg=(info.notes.isEmpty()?I18n.t("Доступна новая сборка мода.","A new mod build is available."):info.notes)+"\n\n"+I18n.t("Текущая версия: "+MOD_VERSION+" → Новая: "+info.version,"Current: "+MOD_VERSION+" → New: "+info.version);
    AlertDialog dialog=new AlertDialog.Builder(a)
-    .setTitle(I18n.t("Обновление TikTok You ","TikTok You Update ")+info.version)
+    .setTitle(I18n.t("Обновление "+Brand.NAME+" ",Brand.NAME+" Update ")+info.version)
     .setMessage(msg)
     .setPositiveButton(I18n.t("Скачать","Download"),(d,w)->{
      pending=null;
