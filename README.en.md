@@ -1,6 +1,6 @@
 # FraxTok — embedded ad skipper
 
-[Русский](README.md) · [Releases](https://github.com/bombarocket/tiktok-you-updates/releases/latest) · [Changelog](CHANGELOG.md)
+[Русский](README.md) · [Releases](https://github.com/bombarocket/fraxtok/releases/latest) · [Changelog](CHANGELOG.md)
 
 FraxTok is a TikTok 47.9.3 build based on the TikTok You 5.2 mod, with the `dev.aiskip` module. It is not an official TikTok You build and is not affiliated with its authors; the base mod's features are kept, its links, donations and server calls are removed. Before v33 this build was called TikTok You. It finds ads that creators put inside their own videos — a VPN read, a casino or case-opening site, a Telegram bot, an "easy money" scheme — marks them on the seek bar and skips them.
 
@@ -23,7 +23,7 @@ Asking viewers to follow the creator, reviews and edits are not treated as ads.
 Requires Android 8.0+ on arm64-v8a.
 
 1. Uninstall the official TikTok or another TikTok You build first (different signature).
-2. Download `FraxTok-47.9.3.apk` from the [latest release](https://github.com/bombarocket/tiktok-you-updates/releases/latest) and install it.
+2. Download the APK from the [latest release](https://github.com/bombarocket/fraxtok/releases/latest) and install it.
 3. Profile → ☰ → Settings and privacy → Mod Settings → AI Ad Skipper.
 
 Later releases from this repository install over the previous one and keep your login and settings. The mod checks for updates on start.
@@ -56,7 +56,7 @@ Using a modified client is against TikTok's terms and may get an account restric
 
 TikTok's own code is not in this repository; the built APK is published in Releases only. Tests compile against `android.jar` (API 36) plus the module's dependencies (Vosk, JNA, tess-two, isoparser); each test class has its own `main`.
 
-Found an ad that was missed, or a false skip? Open an [issue](https://github.com/bombarocket/tiktok-you-updates/issues) with a link to the video and a timestamp.
+Found an ad that was missed, or a false skip? Open an [issue](https://github.com/bombarocket/fraxtok/issues) with a link to the video and a timestamp.
 
 ## License
 

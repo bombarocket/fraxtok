@@ -1,6 +1,6 @@
 # FraxTok — пропуск встроенной рекламы
 
-[English](README.en.md) · [Релизы](https://github.com/bombarocket/tiktok-you-updates/releases/latest) · [Изменения](CHANGELOG.md)
+[English](README.en.md) · [Релизы](https://github.com/bombarocket/fraxtok/releases/latest) · [Изменения](CHANGELOG.md)
 
 FraxTok — сборка TikTok 47.9.3 на основе мода TikTok You 5.2 с модулем `dev.aiskip`. Находит рекламные вставки внутри самих роликов — когда автор посреди видео рекламирует VPN, казино, сайт с кейсами, Telegram-бота или «заработок» — отмечает их на шкале и перематывает.
 
@@ -25,7 +25,7 @@ FraxTok — не официальная сборка TikTok You и не связ
 Нужен Android 8.0+ с процессором arm64-v8a.
 
 1. Если стоит официальный TikTok или другая сборка TikTok You — удалите её (подпись другая, поверх не встанет). Прежние версии этой сборки (до v33 они назывались TikTok You) обновляются поверх.
-2. Скачайте `FraxTok-47.9.3.apk` из [последнего релиза](https://github.com/bombarocket/tiktok-you-updates/releases/latest) и установите.
+2. Скачайте APK из [последнего релиза](https://github.com/bombarocket/fraxtok/releases/latest) и установите.
 3. Профиль → ☰ → Настройки и конфиденциальность → Настройки мода → Автопропуск рекламы.
 
 Новые версии из этого репозитория ставятся поверх, вход и настройки сохраняются. Мод сам проверяет обновления при запуске.
@@ -58,7 +58,7 @@ FraxTok — не официальная сборка TikTok You и не связ
 
 Код TikTok в репозитории не хранится, собранный APK есть только в релизах. Тесты компилируются против `android.jar` (API 36) и зависимостей модуля (Vosk, JNA, tess-two, isoparser); у каждого тестового класса свой `main`.
 
-Нашли рекламу, которую мод пропустил, или ложный пропуск — откройте [issue](https://github.com/bombarocket/tiktok-you-updates/issues) со ссылкой на ролик и таймкодом.
+Нашли рекламу, которую мод пропустил, или ложный пропуск — откройте [issue](https://github.com/bombarocket/fraxtok/issues) со ссылкой на ролик и таймкодом.
 
 Новости и демо: [@fraspix1](https://www.tiktok.com/@fraspix1) в TikTok.
 

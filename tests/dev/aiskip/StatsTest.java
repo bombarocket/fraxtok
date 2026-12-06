@@ -10,7 +10,7 @@ public class StatsTest {
   check(!Stats.due("2026-12-06",t+3600000L,true),"once per day");
   check(Stats.due("2026-12-06",t+86400000L,true),"next day pings again");
   check(!Stats.due("",t,false),"disabled never pings");
-  check(Stats.PING_URL.startsWith("https://github.com/bombarocket/tiktok-you-updates/releases/download/")&&Stats.PING_URL.indexOf('?')<0,"plain public URL without parameters");
+  check(Stats.PING_URL.startsWith("https://github.com/bombarocket/fraxtok/releases/download/")&&Stats.PING_URL.indexOf('?')<0,"plain public URL without parameters");
   System.out.println("StatsTest: "+checks+" checks passed");
  }
 }

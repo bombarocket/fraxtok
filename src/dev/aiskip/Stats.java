@@ -15,7 +15,7 @@ import java.util.TimeZone;
  * the update check. Turn off with the "anon_stats" setting.
  */
 final class Stats {
- static final String PING_URL="https://github.com/bombarocket/tiktok-you-updates/releases/download/stats/ping.txt";
+ static final String PING_URL="https://github.com/bombarocket/fraxtok/releases/download/stats/ping.txt";
  private static volatile boolean running;
 
  private Stats(){}

@@ -12,7 +12,7 @@ import java.util.regex.*;
 final class Updater {
  static final int MOD_BUILD=33;
  static final String MOD_VERSION="v33";
- static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/tiktok-you-updates/main/version.json";
+ static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
  static volatile boolean checking;
  static volatile Info pending;
  static volatile int shownBuild;
