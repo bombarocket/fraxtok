@@ -10,8 +10,8 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=30;
- static final String MOD_VERSION="v30";
+ static final int MOD_BUILD=32;
+ static final String MOD_VERSION="v32";
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/tiktok-you-updates/main/version.json";
  static volatile boolean checking;
  static volatile Info pending;

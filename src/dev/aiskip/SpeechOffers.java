@@ -6,10 +6,16 @@ final class SpeechOffers {
  static final class Word {final String text;final double start,end,confidence;Word(String t,double s,double e,double c){text=t.toLowerCase(Locale.ROOT).replace('ё','е');start=s;end=e;confidence=c;}}
  static final class Mark {final double start,end;final String evidence;final boolean strong;Mark(double s,double e,String t){this(s,e,t,false);}Mark(double s,double e,String t,boolean strong){start=s;end=e;evidence=t;this.strong=strong;}}
  static final Map<String,java.util.regex.Pattern> PATTERNS=new java.util.concurrent.ConcurrentHashMap<>();
- static final String ACTION="введи(?:те)?|вводи(?:те)?|используй(?:те)?|применяй(?:те)?|забирай(?:те)?|получи(?:те)?|получай(?:те)?|переходи(?:те)?|перейди(?:те)?|скачай(?:те)?|скачивай(?:те)?|установи(?:те)?|покупай(?:те)?|закажи(?:те)?|заказывай(?:те)?|пополни(?:те)?|пополняй(?:те)?|активируй(?:те)?|регистрируйся|зарегистрируйся|выводи(?:те)?|зарабатывай(?:те)?|вложи(?:те)?|открывай(?:те)?|залетай(?:те)?|кликай(?:те)?|жми(?:те)?|нажми(?:те)?|подключай(?:те)?|подключи(?:те)?|оформляй(?:те)?|выбивай(?:те)?|крути(?:те)?|улучшай(?:те)?|улучши(?:те)?|апгрейди(?:те)?|пробуй(?:те)?|попробуй(?:те)?|пиши(?:те)?|напиши(?:те)?|набери(?:те)?|ищи(?:те)?|советую|рекомендую";
+ static final String ACTION="введи(?:те)?|вводи(?:те)?|используй(?:те)?|применяй(?:те)?|забирай(?:те)?|получи(?:те)?|получай(?:те)?|переходи(?:те)?|перейди(?:те)?|скачай(?:те)?|скачивай(?:те)?|установи(?:те)?|покупай(?:те)?|закажи(?:те)?|заказывай(?:те)?|пополни(?:те)?|пополняй(?:те)?|активируй(?:те)?|регистрируйся|зарегистрируйся|выводи(?:те)?|зарабатывай(?:те)?|вложи(?:те)?|открывай(?:те)?|залетай(?:те)?|кликай(?:те)?|жми(?:те)?|нажми(?:те)?|подключай(?:те)?|подключи(?:те)?|оформляй(?:те)?|выбивай(?:те)?|крути(?:те)?|улучшай(?:те)?|улучши(?:те)?|апгрейди(?:те)?|пробуй(?:те)?|попробуй(?:те)?|пиши(?:те)?|напиши(?:те)?|набери(?:те)?|ищи(?:те)?|советую|рекомендую|заходи(?:те)?|зайди(?:те)?|регайся|регистрируйтесь|играй(?:те)?|ставь(?:те)?|лови(?:те)?|хватай(?:те)?|успей(?:те)?|качай(?:те)?|открой(?:те)?|донать(?:те)?|закидывай(?:те)?|заноси(?:те)?|выигрывай(?:те)?";
  static final String CLASS_A=ACTION+"|ссылк\\p{L}*|шапк\\p{L}*|описани\\p{L}*|закреп\\p{L}*|профил\\p{L}*";
- static final String CLASS_B="бот\\p{L}*|телеграм\\p{L}*|тг|канал\\p{L}*|приложени\\p{L}*|сайт\\p{L}*|сервер\\p{L}*|розыгрыш\\p{L}*|впн|vpn|игр\\p{L}*|сервис\\p{L}*|магазин\\p{L}*|кейс\\p{L}*|дроп\\p{L}*|скин\\p{L}*|апгрейд\\p{L}*|маркетплейс\\p{L}*";
- static final String CLASS_C="промокод\\p{L}*|промо|бесплатн\\p{L}*|скидк\\p{L}*|бонус\\p{L}*|халяв\\p{L}*|кэшб\\p{L}*|кешб\\p{L}*|подар\\p{L}*|вывод\\p{L}*|депозит\\p{L}*|баланс|рубл\\p{L}*|подписк\\p{L}*";
+ static final String CLASS_B="бот\\p{L}*|телеграм\\p{L}*|тг|канал\\p{L}*|приложени\\p{L}*|сайт\\p{L}*|сервер\\p{L}*|розыгрыш\\p{L}*|впн|vpn|игр\\p{L}*|сервис\\p{L}*|магазин\\p{L}*|кейс\\p{L}*|дроп\\p{L}*|скин\\p{L}*|апгрейд\\p{L}*|маркетплейс\\p{L}*|казино|слот\\p{L}*|ставк\\p{L}*|букмекер\\p{L}*|крипт\\p{L}*|бирж\\p{L}*|аирдроп\\p{L}*|эйрдроп\\p{L}*|тапалк\\p{L}*|донат\\p{L}*|робукс\\p{L}*|алмаз\\p{L}*|артикул\\p{L}*|вайлдберриз|озон|вб|займ(?:ы|ов|а)?|микрозайм\\p{L}*|курс(?:ы|ов)?|марафон\\p{L}*|вебинар\\p{L}*";
+ static final String CLASS_C="промокод\\p{L}*|промо|бесплатн\\p{L}*|скидк\\p{L}*|бонус\\p{L}*|халяв\\p{L}*|кэшб\\p{L}*|кешб\\p{L}*|подар\\p{L}*|вывод\\p{L}*|депозит\\p{L}*|баланс|рубл\\p{L}*|подписк\\p{L}*|фриспин\\p{L}*|выигр\\p{L}*|окуп\\p{L}*|заработ\\p{L}*|доход\\p{L}*|процент\\p{L}*|иксы|дешев\\p{L}*|выгодн\\p{L}*";
+ /** Generic junk-ad topics (no brand list): gambling, case/drop sites, crypto/earning schemes, donate shops, marketplace SKUs, loans. */
+ static final String GAMBLE="казино|слот\\p{L}*|ставк\\p{L}*|букмекер\\p{L}*|фриспин\\p{L}*|рулетк\\p{L}*";
+ static final String EARN="заработ\\p{L}*|доход\\p{L}*|крипт\\p{L}*|аирдроп\\p{L}*|эйрдроп\\p{L}*|тапалк\\p{L}*|арбитраж\\p{L}*|пассивн\\p{L}*|майнинг\\p{L}*";
+ static final String DONATE="донат\\p{L}*|робукс\\p{L}*|алмаз\\p{L}*|юси|гемы|голд\\p{L}*|пополнени\\p{L}*|зв[её]зд\\p{L}*";
+ static final String DROP="кейс\\p{L}*|дроп\\p{L}*|скин\\p{L}*|нож\\p{L}*|апгрейд\\p{L}*|керамбит\\p{L}*|перчатк\\p{L}*";
+ static final String JUNK=GAMBLE+"|"+EARN+"|артикул\\p{L}*|донат\\p{L}*|робукс\\p{L}*|окуп\\p{L}*|депозит\\p{L}*|дроп\\p{L}*|займ(?:ы|ов|а)?|микрозайм\\p{L}*";
  static final String NEGATED="не (?:скачивай|скачивайте|покупай|переходи|вводи|советую|рекомендую)|мошенник\\p{L}*|развод|обманули|навязыва\\p{L}*|остерегай\\p{L}*|фейк\\p{L}*|вирус\\p{L}*";
 
  static boolean has(String text,String expression){java.util.regex.Pattern p=PATTERNS.get(expression);if(p==null){p=java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}_])(?:"+expression+")(?![\\p{L}\\p{N}_])");PATTERNS.put(expression,p);}return p.matcher(text).find();}
@@ -73,7 +79,7 @@ final class SpeechOffers {
   for(int at=0;at<words.size();at++){
    Word anchor=words.get(at);
    boolean anchorHit=matchesAnchor(words,at,at,anchors);
-   if(!anchorHit&&!has(anchor.text,"промокод\\p{L}*|бесплатн\\p{L}*|скидк\\p{L}*|бонус\\p{L}*|"+ACTION+"|впн|vpn"))continue;
+   if(!anchorHit&&!has(anchor.text,"промокод\\p{L}*|бесплатн\\p{L}*|скидк\\p{L}*|бонус\\p{L}*|"+ACTION+"|"+JUNK+"|впн|vpn"))continue;
    int from=Math.max(0,at-3),until=at;while(from<at&&anchor.start-words.get(from).start>2)from++;
    int wideFrom=Math.max(0,at-8);while(wideFrom<at&&anchor.start-words.get(wideFrom).start>4.5)wideFrom++;
    while(until+1<words.size()&&words.get(until+1).end-anchor.start<=9&&words.get(until+1).start-words.get(until).end<1.5)until++;
@@ -89,11 +95,18 @@ final class SpeechOffers {
     ownedPromo=promo&&(value||action)&&has(all,"по (?:моему|нашему) промокод\\p{L}*|даст|дает|дарит"),
     serviceInvite=action&&destination&&product,
     vpnPitch=has(wide,"впн|vpn")&&has(wide,"поэтому\\s+(?:у\\s+меня|я)|у\\s+меня\\s+стоит|советую|рекомендую|подключай\\p{L}*|подключ(?:ил|и)|обходит")&&has(wide,"списк\\p{L}*|блокировк\\p{L}*|глушилк\\p{L}*|сбоев|телеграм\\p{L}*|тг|ссылк\\p{L}*|профил\\p{L}*|описани\\p{L}*|шапк\\p{L}*|экран\\p{L}*|названи\\p{L}*");
+   boolean gamble=has(all,GAMBLE)&&(action||promo||destination),
+    earnScheme=has(all,EARN)&&destination&&(action||has(all,"без вложени\\p{L}*|в день|в месяц|каждый день")),
+    marketplaceSku=has(all,"артикул\\p{L}*")&&(destination||action||has(all,"вб|вайлдберриз|wildberries|озон|ozon|маркетплейс\\p{L}*")),
+    donateShop=has(all,DONATE)&&destination&&(value||action||has(all,"дешев\\p{L}*|выгодн\\p{L}*")),
+    caseDrop=has(all,DROP)&&has(all,"окуп\\p{L}*|выбил\\p{L}*|выбива\\p{L}*|выпал\\p{L}*|мусорн\\p{L}*|сайт\\p{L}*|промокод\\p{L}*|бонус\\p{L}*|депозит\\p{L}*|пополн\\p{L}*")&&(action||destination),
+    loanPitch=has(all,"займ(?:ы|ов|а)?|микрозайм\\p{L}*|кредитк\\p{L}*")&&(action||destination)&&has(all,"онлайн|на карту|без отказ\\p{L}*|одобр\\p{L}*|процент\\p{L}*|бесплатн\\p{L}*|ссылк\\p{L}*");
+   boolean junk=gamble||earnScheme||marketplaceSku||donateShop||caseDrop||loanPitch;
    boolean clsA=has(all,CLASS_A),clsB=has(all,CLASS_B),clsC=has(all,CLASS_C);
    int classes=(clsA?1:0)+(clsB?1:0)+(clsC?1:0);
    boolean descAnchorOffer=(anchorHit||matchesAnchor(words,from,until,anchors))&&classes>=1&&(clsA||clsC||(clsB&&action));
    boolean threeClass=clsA&&clsB&&clsC;
-   if(!(promo&&action&&value||action&&destination&&value||transaction&&destination&&product||serviceInvite||ownedPromo||vpnPitch||forever&&destination&&has(all,"введи|вводи|поиск\\p{L}*")||descAnchorOffer||threeClass))continue;
+   if(!(promo&&action&&value||action&&destination&&value||transaction&&destination&&product||serviceInvite||ownedPromo||vpnPitch||forever&&destination&&has(all,"введи|вводи|поиск\\p{L}*")||descAnchorOffer||threeClass||junk))continue;
    int start=at;
    if(vpnPitch){for(int i=wideFrom;i<at;i++)if(has(words.get(i).text,"поэтому|стоит|советую|рекомендую|подключай\\p{L}*|подключ(?:ил|и)|обходит|белые|блокировк\\p{L}*|глушилк\\p{L}*")){start=i;break;}}
    else if(at>0&&anchor.start-words.get(at-1).end<.25&&has(words.get(at-1).text,"включи|скачай|забирай|используй|активируй|переходи|залетай|подключай|вводи|ищи|жми"))start=at-1;
@@ -101,7 +114,7 @@ final class SpeechOffers {
    for(int i=at+3;i<=end;i++)if(has(words.get(i).text,"круто|ладно|значит|хорошо|короче")||i+1<=end&&has(join(words,i,i+1),"ну что|ну все|а теперь|так вот")){end=i-1;break;}
    double begin=words.get(start).start,finish=words.get(end).end;
    if(finish-begin<1||finish-begin>16)continue;double conf=0;for(int i=start;i<=end;i++)conf+=words.get(i).confidence;double avgConf=conf/(end-start+1);if(avgConf<.45)continue;
-   boolean strong=avgConf>=.72&&(finish-begin)>=1.5&&(finish-begin)<=15&&((promo&&value&&action)||(action&&destination&&value)||(transaction&&destination&&product)||(serviceInvite&&avgConf>=.75)||vpnPitch||forever&&destination||descAnchorOffer&&classes>=2||threeClass);
+   boolean strong=avgConf>=.72&&(finish-begin)>=1.5&&(finish-begin)<=15&&((promo&&value&&action)||(action&&destination&&value)||(transaction&&destination&&product)||(serviceInvite&&avgConf>=.75)||vpnPitch||forever&&destination||descAnchorOffer&&classes>=2||threeClass||junk);
    Mark mark=new Mark(begin,finish,join(words,start,end),strong);
    if(!out.isEmpty()&&begin<=out.get(out.size()-1).end+.3){Mark previous=out.get(out.size()-1);out.set(out.size()-1,new Mark(previous.start,Math.max(previous.end,finish),previous.evidence,previous.strong||strong));}else out.add(mark);
   }

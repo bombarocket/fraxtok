@@ -1,0 +1,4 @@
+package dev.aiskip;
+public final class DiscoveryClockTest {
+ public static void main(String[]args){int checks=0;for(double[] t:new double[][]{{.19,.24},{.513,.543},{-1,5},{5,4},{40,80},{Double.NaN,5}}){checks++;if(!DiscoveryClock.invalid(t[0],t[1],53))throw new AssertionError("invalid clock accepted");}for(double[] t:new double[][]{{16.5,21.5},{49,52},{0,2},{.1,1.2}}){checks++;if(DiscoveryClock.invalid(t[0],t[1],53))throw new AssertionError("real second range rejected");}checks++;if(Math.abs(Engine.resolveTime(130.0,"01:30.0",180)-90.0)>.01)throw new AssertionError("mmss packed fix 1:30");checks++;if(Math.abs(Engine.resolveTime(230.0,"02:30.0",180)-150.0)>.01)throw new AssertionError("mmss packed fix 2:30");checks++;if(Math.abs(Engine.resolveTime(32.5,"00:32.5",110)-32.5)>.01)throw new AssertionError("normal seconds preserved");System.out.println("PASS: "+checks+" discovery clock checks");}
+}

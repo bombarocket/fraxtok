@@ -37,6 +37,9 @@ public final class SkipPolicy {
   }
   return null;
  }
+ /** "Skip every ad" mode: confident marks (cloud markable or local speech/OCR) become automatic even without a second boundary pass. */
+ public static Segment[] aggressive(Segment[] segments){if(segments==null)return new Segment[0];Segment[] out=new Segment[segments.length];for(int i=0;i<segments.length;i++){Segment s=segments[i];out[i]=!s.clear&&s.confidence>=AGGRESSIVE_MIN&&s.confidence<=1?new Segment(s.start,s.end,Math.max(.9,s.confidence),true,s.evidence):s;}return out;}
+ static final double AGGRESSIVE_MIN=.78;
  public synchronized Segment manual(long position,long duration,Segment[] segments){
   for(Segment s:segments)if(s.valid(duration)&&s.confidence>=.7&&!consumed.contains(s.start)&&position>=s.start&&position<s.end-700)return s;
   return null;

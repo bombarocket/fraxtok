@@ -7,7 +7,7 @@ import java.util.concurrent.*;
 
 /** Optional timed subtitles; failure must never block video analysis. */
 final class Captions {
- static final ThreadPoolExecutor readers=new ThreadPoolExecutor(1,1,20,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(2),r->{Thread t=new Thread(r,"AI-captions");t.setDaemon(true);return t;},new ThreadPoolExecutor.DiscardPolicy());
+ static final ThreadPoolExecutor readers=new ThreadPoolExecutor(1,1,20,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(2),r->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);r.run();},"AI-captions");t.setDaemon(true);return t;},new ThreadPoolExecutor.DiscardPolicy());
  static final class Fetch implements AutoCloseable {
   volatile boolean closed;volatile HttpURLConnection connection;Future<String> future;
   String ready(){if(future==null||!future.isDone())return "";try{return future.get();}catch(Exception ignored){return "";}}

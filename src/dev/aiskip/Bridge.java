@@ -60,7 +60,7 @@ public final class Bridge {
  }
  private static synchronized void initialize(Application app,Context base){
   if(initialized)return;
-  try{context=base.getApplicationContext();if(context==null)context=base;prefs=context.getSharedPreferences("ttmod_ai_skip",0);initialized=true;
+  try{context=base.getApplicationContext();if(context==null)context=base;prefs=context.getSharedPreferences("ttmod_ai_skip",0);initialized=true;TempFiles.startSweep(context);
    if(!prefs.getBoolean("data_saver_v1",false))prefs.edit().putInt("ahead",0).putBoolean("cloud_on_metered",false).putBoolean("data_saver_v1",true).apply();
    if(!prefs.getBoolean("network_auto_v7",false))prefs.edit().putInt("ahead",Math.max(1,prefs.getInt("ahead",0))).putBoolean("cloud_on_metered",true).putBoolean("economy",true).putBoolean("network_auto_v7",true).apply();
    if(!prefs.getBoolean("quota_policy_v10",false)){android.content.SharedPreferences.Editor edit=prefs.edit().putBoolean("quota_policy_v10",true).putBoolean("save_requests",true);if(!FreeModels.google(prefs.getString("model","gemini-3.1-flash-lite")))edit.putString("model","gemini-3.1-flash-lite");edit.apply();}
@@ -108,7 +108,7 @@ public final class Bridge {
    if(!changed&&now-lastLocalRetry>15000){lastLocalRetry=now;Engine.focus(aweme,feed);}
    Engine.Result result=Engine.get(id);
    if(result==null){if(prefs.getBoolean("local_visual",true)&&(!prefs.getBoolean("cloud_fallback",true)||Providers.key().isEmpty())&&now-lastLocalRetry>5000){lastLocalRetry=now;Engine.focus(aweme,feed);}POLICY.update(id,position,duration,now,new SkipPolicy.Segment[0],false);return;}
-   SkipPolicy.Segment segment=POLICY.update(id,position,duration,now,result.segments,prefs.getBoolean("auto",true));
+   SkipPolicy.Segment segment=POLICY.update(id,position,duration,now,prefs.getBoolean("skip_all",true)?SkipPolicy.aggressive(result.segments):result.segments,prefs.getBoolean("auto",true));
    if(segment!=null){MAIN.post(()->seek(player,id,segment.end,duration,segment,position,true));return;}
    SkipPolicy.Segment manual=POLICY.manual(position,duration,result.segments);
    if(manual!=null&&(!manual.clear||manual.confidence<.9||position>manual.start+650||!prefs.getBoolean("auto",true))){
