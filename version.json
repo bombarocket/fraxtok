@@ -1,7 +1,7 @@
 {
-    "apkUrl":  "https://github.com/bombarocket/tiktok-you-updates/releases/download/v30/TikTok_You-5.2-47.9.3.apk",
-    "sha256":  "DF6352707AFC25A5CA5F66A1D663CAE2F9D0AA6AE91E4E57E0E26821A4479A52",
-    "build":  30,
-    "version":  "v30",
-    "notes":  "Global Update v30 (TikTok You 5.2 / 47.9.3): long-video ad \u0026 HEVC fixes, MM:SS timestamp fix, English prompts + MEDIUM res, visual banner repeat cloning, and upgraded local anchor/RMS detector. / Глобальное обновление v30 (база 5.2): фикс длинных видео и HEVC, клонирование баннеров, умный локальный поиск по описанию и RMS-паузам."
+  "apkUrl": "https://github.com/bombarocket/tiktok-you-updates/releases/download/v32/TikTok_You-5.2-47.9.3.apk",
+  "sha256": "19FEF8D31AE251CB7DA6A1870BAC09338F45F0AC735266295158D6A508D814C2",
+  "build": 32,
+  "version": "v32",
+  "notes": "Ловит любую рекламу внутри роликов: казино, дропы, крипту, донат, артикулы — не только VPN. Исправлена утечка памяти: старые временные файлы удалятся при запуске, меньше лагов. / Detects any embedded ads, not only VPN. Fixes a storage leak and reduces lag."
 }
