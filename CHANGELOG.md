@@ -2,7 +2,7 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Номер сборки совпадает с `build` в `version.json`.
 
-## [Unreleased]
+## [v33] — 2026-12-07
 
 ### Changed
 - Сборка переименована в FraxTok, чтобы её не путали с оригинальным TikTok You. APK теперь называется `FraxTok-47.9.3.apk`, обновление ставится поверх v32 как обычно.
@@ -52,5 +52,6 @@ v31 публично не выходила, её изменения вошли �
 ### Changed
 - Промпты анализа переведены на английский, разрешение кадров `MEDIUM`.
 
+[v33]: https://github.com/bombarocket/fraxtok/releases/tag/v33
 [v32]: https://github.com/bombarocket/fraxtok/releases/tag/v32
 [v30]: https://github.com/bombarocket/fraxtok/releases/tag/v30

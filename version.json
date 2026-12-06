@@ -1,7 +1,7 @@
 {
-  "apkUrl": "https://github.com/bombarocket/tiktok-you-updates/releases/download/v32/TikTok_You-5.2-47.9.3.apk",
-  "sha256": "19FEF8D31AE251CB7DA6A1870BAC09338F45F0AC735266295158D6A508D814C2",
-  "build": 32,
-  "version": "v32",
-  "notes": "Ловит любую рекламу внутри роликов: казино, дропы, крипту, донат, артикулы — не только VPN. Исправлена утечка памяти: старые временные файлы удалятся при запуске, меньше лагов. / Detects any embedded ads, not only VPN. Fixes a storage leak and reduces lag."
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v33/FraxTok-47.9.3.apk",
+  "sha256": "6FF654538A50E1A5A69E40C51E192902FD7A46515D547BB2C5415A28BB32DE1A",
+  "build": 33,
+  "version": "v33",
+  "notes": "Сборка теперь называется FraxTok. Исправлены зависания с загрузкой процессора на 100% и разряд батареи после запуска, быстрее старт. Убраны ссылки и серверы базового мода, все функции на месте. / Renamed to FraxTok. Fixes freezes with a core stuck at 100% and battery drain after launch, faster start."
 }
