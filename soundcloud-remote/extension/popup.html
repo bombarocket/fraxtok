@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>SoundCloud Remote</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; width: 300px; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: #121212; color: #eee; }
+  .wrap { padding: 16px; }
+  h1 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  h1 .logo { width: 22px; height: 22px; border-radius: 6px; background: #ff5500; display: grid; place-items: center; font-size: 13px; color: #fff; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #666; flex: none; }
+  .dot.ok { background: #3ddc84; }
+  .dot.bad { background: #ff4d4d; }
+  .qr { margin: 14px 0 8px; background: #fff; border-radius: 12px; padding: 8px; display: none; text-align: center; }
+  .qr canvas { width: 220px; height: 220px; image-rendering: pixelated; }
+  .url { font: 600 15px ui-monospace, Consolas, monospace; color: #ff7a33; word-break: break-all; user-select: all; }
+  .urls-more { color: #999; font-size: 12px; margin-top: 4px; }
+  .hint { color: #aaa; font-size: 12px; margin-top: 10px; }
+  .help { background: #1e1e1e; border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 13px; color: #ccc; }
+  .help code { background: #2a2a2a; padding: 1px 5px; border-radius: 4px; color: #fff; }
+  details { margin-top: 12px; color: #aaa; font-size: 12px; }
+  input { width: 80px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; padding: 4px 6px; }
+  button { background: #ff5500; color: #fff; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span class="logo">▶</span> SoundCloud Remote</h1>
+  <div class="row"><span class="dot" id="srvDot"></span><span id="srvText">Проверяю сервер…</span></div>
+  <div class="row"><span class="dot" id="tabDot"></span><span id="tabText"></span></div>
+
+  <div class="qr" id="qrBox"><canvas id="qr"></canvas></div>
+  <div id="urlBox" style="display:none">
+    <div class="url" id="url"></div>
+    <div class="urls-more" id="urlsMore"></div>
+    <div class="hint">Наведите камеру телефона на QR-код или откройте адрес в браузере. Телефон и ПК должны быть в одной Wi-Fi сети.</div>
+  </div>
+
+  <div class="help" id="help" style="display:none">
+    Запустите сервер на этом ПК: откройте папку <code>server</code> и дважды кликните <code>start.bat</code> (или выполните <code>node server.js</code>).
+  </div>
+
+  <details>
+    <summary>Настройки</summary>
+    <div class="row" style="margin-top:8px">Порт сервера: <input id="port" type="number" min="1" max="65535"> <button id="save">OK</button></div>
+  </details>
+</div>
+<script src="qr.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

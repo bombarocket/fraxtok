@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#121212">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SC Remote">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>SoundCloud Remote</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #121212;
+    --card: #1c1c1c;
+    --line: #2a2a2a;
+    --text: #f2f2f2;
+    --muted: #9a9a9a;
+    --accent: #ff5500;
+    --accent2: #ff7a33;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); overscroll-behavior-y: contain; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  svg { display: block; }
+
+  .backdrop { position: fixed; inset: 0; z-index: -1; background-size: cover; background-position: center; filter: blur(60px) saturate(1.4) brightness(.35); transform: scale(1.3); opacity: 0; transition: opacity .6s, background-image .6s; }
+  .backdrop.on { opacity: 1; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 4px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .2px; }
+  .brand i { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; font-style: normal; font-size: 11px; }
+  .pill { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,.06); padding: 5px 10px; border-radius: 99px; }
+  .pill b { width: 7px; height: 7px; border-radius: 50%; background: #666; }
+  .pill.ok b { background: #3ddc84; }
+  .pill.bad b { background: #ff4d4d; }
+
+  .player { padding: 8px 20px 4px; max-width: 520px; margin: 0 auto; }
+  .art { width: min(64vw, 320px); aspect-ratio: 1; margin: 10px auto 18px; border-radius: 14px; background: #222 center/cover no-repeat; box-shadow: 0 20px 50px rgba(0,0,0,.5); display: grid; place-items: center; color: #444; }
+  .art.has svg { display: none; }
+  .meta { display: flex; align-items: center; gap: 12px; }
+  .meta .txt { flex: 1; min-width: 0; }
+  .title { font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .artist { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .like { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); flex: none; }
+  .like.on { color: var(--accent); }
+  .like.on path { fill: currentColor; }
+
+  .progress { margin: 18px 0 2px; touch-action: none; padding: 10px 0; }
+  .bar { position: relative; height: 4px; background: rgba(255,255,255,.18); border-radius: 4px; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--text); border-radius: 4px; }
+  .bar .knob { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--text); left: 0; transform: scale(.8); transition: transform .15s; }
+  .progress.drag .knob { transform: scale(1.25); }
+  .progress.drag .fill, .progress.drag .knob { background: var(--accent2); }
+  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .controls { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 6px; }
+  .ctl { width: 48px; height: 48px; display: grid; place-items: center; color: var(--text); border-radius: 50%; }
+  .ctl:active { background: rgba(255,255,255,.08); }
+  .ctl.small { color: var(--muted); position: relative; }
+  .ctl.small.on { color: var(--accent); }
+  .ctl.small .one { position: absolute; font-size: 9px; font-weight: 800; bottom: 9px; right: 9px; display: none; }
+  .ctl.small.one .one { display: block; }
+  .play { width: 70px; height: 70px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: #fff; box-shadow: 0 8px 24px rgba(255,85,0,.35); }
+  .play:active { transform: scale(.95); }
+  .play .i-pause { display: none; }
+  .play.playing .i-pause { display: block; }
+  .play.playing .i-play { display: none; }
+
+  .volume { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; }
+  .volume button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); }
+  input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--text) var(--v, 100%), rgba(255,255,255,.18) var(--v, 100%)); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; }
+  input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; }
+
+  .browse { max-width: 520px; margin: 14px auto 0; padding: 0 12px 30px; }
+  form.search { display: flex; gap: 8px; padding: 0 4px; }
+  form.search input { flex: 1; min-width: 0; background: rgba(255,255,255,.08); border: 1px solid transparent; color: var(--text); padding: 12px 14px; border-radius: 12px; font: inherit; outline: none; }
+  form.search input:focus { border-color: var(--accent); }
+  form.search button { background: var(--accent); color: #fff; border-radius: 12px; padding: 0 16px; font-weight: 600; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 4px 4px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 8px 14px; border-radius: 99px; background: rgba(255,255,255,.08); font-size: 14px; white-space: nowrap; }
+  .chip:active { background: rgba(255,255,255,.16); }
+  .listHead { display: flex; align-items: baseline; justify-content: space-between; padding: 16px 4px 6px; }
+  .listHead h2 { margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .listHead button { color: var(--muted); font-size: 13px; flex: none; padding-left: 10px; }
+  .list { display: flex; flex-direction: column; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-radius: 10px; text-align: left; width: 100%; }
+  .item:active { background: rgba(255,255,255,.07); }
+  .item.nested { padding-left: 26px; }
+  .item.nested .thumb { width: 38px; height: 38px; }
+  .item .thumb { width: 50px; height: 50px; border-radius: 6px; background: #2a2a2a center/cover no-repeat; flex: none; position: relative; }
+  .item.playing .thumb::after { content: ""; position: absolute; inset: 0; border-radius: 6px; background: rgba(0,0,0,.45) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ff5500'%3E%3Crect x='4' y='10' width='3' height='10'/%3E%3Crect x='10.5' y='4' width='3' height='16'/%3E%3Crect x='17' y='8' width='3' height='12'/%3E%3C/svg%3E") center/50% no-repeat; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.playing .t { color: var(--accent2); }
+  .item .a { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .tag { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; margin-right: 6px; vertical-align: 1px; }
+  .more { margin: 10px auto 0; display: block; padding: 10px 18px; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--text); font-size: 14px; }
+  .empty { color: var(--muted); text-align: center; padding: 24px 10px; font-size: 14px; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(10,10,10,.92); z-index: 10; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; }
+  .overlay.on { display: flex; }
+  .overlay h3 { margin: 0 0 8px; font-size: 18px; }
+  .overlay p { color: var(--muted); margin: 0 0 18px; }
+  .overlay .spin { width: 34px; height: 34px; border: 3px solid #333; border-top-color: var(--accent); border-radius: 50%; margin: 0 auto 18px; animation: spin 1s linear infinite; }
+  .overlay .btn { background: var(--accent); color: #fff; padding: 12px 20px; border-radius: 12px; font-weight: 600; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); background: #2b2b2b; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: .25s; pointer-events: none; z-index: 20; max-width: 90vw; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="backdrop" id="backdrop"></div>
+
+<header>
+  <div class="brand"><i>▶</i> SoundCloud Remote</div>
+  <div class="pill" id="pill"><b></b><span id="pillText">Подключение…</span></div>
+</header>
+
+<section class="player">
+  <div class="art" id="art">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+  </div>
+  <div class="meta">
+    <div class="txt">
+      <div class="title" id="title">Ничего не играет</div>
+      <div class="artist" id="artist">Выберите трек ниже</div>
+    </div>
+    <button class="like" id="like" aria-label="Нравится">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.5 0 5.7 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>
+    </button>
+  </div>
+
+  <div class="progress" id="progress">
+    <div class="bar"><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
+  </div>
+  <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+
+  <div class="controls">
+    <button class="ctl small" id="shuffle" aria-label="Перемешать">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+    </button>
+    <button class="ctl" id="prev" aria-label="Назад">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+    </button>
+    <button class="play" id="play" aria-label="Играть/пауза">
+      <svg class="i-play" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      <svg class="i-pause" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+    <button class="ctl" id="next" aria-label="Вперёд">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+    </button>
+    <button class="ctl small" id="repeat" aria-label="Повтор">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+      <span class="one">1</span>
+    </button>
+  </div>
+
+  <div class="volume">
+    <button id="mute" aria-label="Звук">
+      <svg id="volIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor"/><path id="volWaves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+    </button>
+    <input type="range" id="vol" min="0" max="100" value="100" aria-label="Громкость">
+  </div>
+</section>
+
+<section class="browse">
+  <form class="search" id="searchForm">
+    <input id="q" type="search" placeholder="Найти трек или исполнителя" autocomplete="off" enterkeyhint="search">
+    <button type="submit">Найти</button>
+  </form>
+  <div class="chips">
+    <button class="chip" data-nav="/discover">Главная</button>
+    <button class="chip" data-nav="/feed">Лента</button>
+    <button class="chip" data-nav="/you/likes">Лайки</button>
+    <button class="chip" data-nav="/you/history">История</button>
+    <button class="chip" data-nav="/you/sets">Плейлисты</button>
+    <button class="chip" data-cmd="openCurrent">Текущий трек</button>
+  </div>
+  <div class="listHead"><h2 id="listTitle">На странице</h2><button id="refresh">Обновить</button></div>
+  <div class="list" id="list"><div class="empty">Тут появятся треки с открытой на ПК страницы SoundCloud</div></div>
+  <button class="more" id="more" style="display:none">Загрузить ещё</button>
+</section>
+
+<div class="overlay" id="overlay">
+  <div>
+    <div class="spin"></div>
+    <h3 id="ovTitle">Подключаюсь к ПК…</h3>
+    <p id="ovText">Проверьте, что сервер запущен на компьютере</p>
+    <button class="btn" id="ovBtn" style="display:none">Открыть SoundCloud на ПК</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+let ws = null;
+let state = null;
+let stateAt = 0;
+let status = { pc: false, tabs: 0 };
+let serverOk = false;
+let dragging = false;
+let volBusyUntil = 0;
+
+// ---------- соединение ----------
+function connect() {
+  if (ws && ws.readyState <= 1) return;
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws?role=phone`);
+  ws.onopen = () => { serverOk = true; render(); };
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+    if (m.type === 'state') { state = m.state; stateAt = performance.now(); render(); }
+    else if (m.type === 'list') renderList(m.list);
+    else if (m.type === 'status') { status = m; if (!m.tabs) { state = null; } render(); }
+    else if (m.type === 'toast') toast(m.text);
+  };
+  ws.onclose = () => { serverOk = false; render(); setTimeout(connect, 1500); };
+  ws.onerror = () => {};
+}
+
+function cmd(name, extra) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(Object.assign({ type: 'cmd', cmd: name }, extra || {})));
+  if (navigator.vibrate) navigator.vibrate(8);
+}
+
+// ---------- отрисовка ----------
+function fmt(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+}
+
+function currentPos() {
+  if (!state) return 0;
+  let p = state.position || 0;
+  if (state.playing) p += (performance.now() - stateAt) / 1000;
+  return Math.min(p, state.duration || p);
+}
+
+let lastArt = '';
+function render() {
+  const pill = $('pill');
+  const ov = $('overlay');
+  if (!serverOk) {
+    pill.className = 'pill bad'; $('pillText').textContent = 'Нет связи';
+    ov.classList.add('on'); $('ovTitle').textContent = 'Нет связи с ПК';
+    $('ovText').textContent = 'Запустите сервер на компьютере (start.bat) и проверьте, что телефон в той же Wi-Fi сети.';
+    $('ovBtn').style.display = 'none';
+    return;
+  }
+  if (!status.pc) {
+    pill.className = 'pill bad'; $('pillText').textContent = 'Chrome не подключён';
+    ov.classList.add('on'); $('ovTitle').textContent = 'Расширение не подключено';
+    $('ovText').textContent = 'Сервер работает, но расширение SoundCloud Remote в Chrome не подключилось. Проверьте, что оно установлено и Chrome открыт.';
+    $('ovBtn').style.display = 'none';
+    return;
+  }
+  if (!status.tabs) {
+    pill.className = 'pill'; $('pillText').textContent = 'Нет вкладки';
+    ov.classList.add('on'); $('ovTitle').textContent = 'SoundCloud не открыт';
+    $('ovText').textContent = 'Откройте soundcloud.com в Chrome на ПК или нажмите кнопку ниже.';
+    $('ovBtn').style.display = '';
+    return;
+  }
+  ov.classList.remove('on');
+  pill.className = 'pill ok'; $('pillText').textContent = 'ПК подключён';
+
+  const s = state || {};
+  $('title').textContent = s.hasTrack ? s.title : 'Ничего не играет';
+  $('artist').textContent = s.hasTrack ? s.artist : 'Выберите трек ниже';
+  $('play').classList.toggle('playing', !!s.playing);
+  $('like').classList.toggle('on', !!s.liked);
+  $('like').style.visibility = s.canLike ? '' : 'hidden';
+  $('shuffle').classList.toggle('on', !!s.shuffle);
+  $('repeat').classList.toggle('on', s.repeat === 'one' || s.repeat === 'all');
+  $('repeat').classList.toggle('one', s.repeat === 'one');
+
+  if ((s.art || '') !== lastArt) {
+    lastArt = s.art || '';
+    $('art').style.backgroundImage = lastArt ? `url("${lastArt}")` : '';
+    $('art').classList.toggle('has', !!lastArt);
+    $('backdrop').style.backgroundImage = lastArt ? `url("${lastArt}")` : '';
+    $('backdrop').classList.toggle('on', !!lastArt);
+  }
+
+  if (performance.now() > volBusyUntil) {
+    const v = s.muted ? 0 : Math.round((s.volume == null ? 1 : s.volume) * 100);
+    $('vol').value = v;
+    $('vol').style.setProperty('--v', v + '%');
+  }
+  $('volWaves').style.display = s.muted || s.volume === 0 ? 'none' : '';
+  renderProgress();
+}
+
+function renderProgress() {
+  if (dragging) return;
+  const d = state ? state.duration : 0;
+  const p = currentPos();
+  const f = d ? p / d : 0;
+  setBar(f);
+  $('pos').textContent = fmt(p);
+  $('dur').textContent = fmt(d);
+}
+
+function setBar(f) {
+  const pct = Math.max(0, Math.min(1, f)) * 100 + '%';
+  $('fill').style.width = pct;
+  $('knob').style.left = pct;
+}
+
+setInterval(() => { if (state && state.playing) renderProgress(); }, 250);
+
+function renderList(list) {
+  const box = $('list');
+  box.textContent = '';
+  $('listTitle').textContent = list && list.title ? list.title : 'На странице';
+  const items = (list && list.items) || [];
+  if (!items.length) {
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = 'На этой странице нет треков. Попробуйте поиск или «Лайки».';
+    box.appendChild(e);
+  }
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.className = 'item' + (it.nested ? ' nested' : '') + (it.playing ? ' playing' : '');
+    const th = document.createElement('div');
+    th.className = 'thumb';
+    if (it.art) th.style.backgroundImage = `url("${it.art}")`;
+    const info = document.createElement('div');
+    info.className = 'info';
+    const t = document.createElement('div');
+    t.className = 't';
+    if (it.kind === 'playlist' && !it.nested) {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = 'плейлист';
+      t.appendChild(tag);
+    }
+    t.appendChild(document.createTextNode(it.title));
+    const a = document.createElement('div');
+    a.className = 'a';
+    a.textContent = it.artist || '';
+    info.append(t, a);
+    b.append(th, info);
+    b.onclick = () => { cmd('playItem', { i: it.i, href: it.href }); };
+    box.appendChild(b);
+  }
+  $('more').style.display = items.length >= 5 ? '' : 'none';
+}
+
+// ---------- управление ----------
+$('play').onclick = () => {
+  if (state) { state.playing = !state.playing; state.position = currentPos(); stateAt = performance.now(); render(); }
+  cmd('toggle');
+};
+$('next').onclick = () => cmd('next');
+$('prev').onclick = () => cmd('prev');
+$('like').onclick = () => { if (state) { state.liked = !state.liked; render(); } cmd('like'); };
+$('shuffle').onclick = () => cmd('shuffle');
+$('repeat').onclick = () => cmd('repeat');
+$('mute').onclick = () => cmd('mute');
+$('ovBtn').onclick = () => cmd('nav', { path: '/discover' });
+$('refresh').onclick = () => cmd('refresh');
+$('more').onclick = () => cmd('more');
+
+document.querySelectorAll('.chip').forEach((c) => {
+  c.onclick = () => {
+    if (c.dataset.nav) cmd('nav', { path: c.dataset.nav });
+    else cmd(c.dataset.cmd);
+    $('listTitle').textContent = c.textContent + '…';
+  };
+});
+
+$('searchForm').onsubmit = (e) => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) return;
+  cmd('search', { q });
+  $('q').blur();
+  $('listTitle').textContent = 'Поиск: ' + q + '…';
+};
+
+// громкость
+let volTimer = 0;
+$('vol').addEventListener('input', () => {
+  const v = Number($('vol').value);
+  $('vol').style.setProperty('--v', v + '%');
+  volBusyUntil = performance.now() + 1500;
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => cmd('volume', { value: v / 100 }), 120);
+});
+
+// перемотка
+const prog = $('progress');
+function fracAt(ev) {
+  const r = prog.querySelector('.bar').getBoundingClientRect();
+  return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+}
+prog.addEventListener('pointerdown', (ev) => {
+  if (!state || !state.duration) return;
+  dragging = true;
+  prog.classList.add('drag');
+  prog.setPointerCapture(ev.pointerId);
+  const f = fracAt(ev);
+  setBar(f);
+  $('pos').textContent = fmt(f * state.duration);
+});
+prog.addEventListener('pointermove', (ev) => {
+  if (!dragging) return;
+  const f = fracAt(ev);
+  setBar(f);
+  $('pos').textContent = fmt(f * state.duration);
+});
+const endDrag = (ev) => {
+  if (!dragging) return;
+  dragging = false;
+  prog.classList.remove('drag');
+  const f = fracAt(ev);
+  if (state && state.duration) { state.position = f * state.duration; stateAt = performance.now(); }
+  cmd('seek', { frac: f });
+  renderProgress();
+};
+prog.addEventListener('pointerup', endDrag);
+prog.addEventListener('pointercancel', () => { dragging = false; prog.classList.remove('drag'); renderProgress(); });
+
+// ---------- прочее ----------
+let toastTimer = 0;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 2500);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && (!ws || ws.readyState > 1)) connect();
+});
+
+render();
+connect();
+</script>
+</body>
+</html>
