@@ -1,7 +1,7 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v33/FraxTok-47.9.3.apk",
-  "sha256": "6FF654538A50E1A5A69E40C51E192902FD7A46515D547BB2C5415A28BB32DE1A",
-  "build": 33,
-  "version": "v33",
-  "notes": "Сборка теперь называется FraxTok. Исправлены зависания с загрузкой процессора на 100% и разряд батареи после запуска, быстрее старт. Убраны ссылки и серверы базового мода, все функции на месте. / Renamed to FraxTok. Fixes freezes with a core stuck at 100% and battery drain after launch, faster start."
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v34/FraxTok-47.9.3.apk",
+  "sha256": "93017B509D78C2A7F68AA0427ABB0A9415A9BBDFBCCB14EEE0F6FA0CDB1FBD80",
+  "build": 34,
+  "version": "v34",
+  "notes": "Баннеры с рекламой ищутся прямо на телефоне, в том числе без интернета. В просмотрах профиля видно, сколько раз человек заходил. Автопродление огоньков больше не ловит спам-блок. Новый вид настроек. / On-device banner detection (works offline), profile visit counts, paced streak sends, new settings look."
 }
