@@ -6,10 +6,19 @@ import com.googlecode.tesseract.android.TessBaseAPI;import java.io.*;import java
 public final class LocalVisual {
  public interface Control {boolean active();void found(SkipPolicy.Segment[] segments);}
  public static final class Cancelled extends IOException {}
- public static final class Stats {public int frames,ocrMatches;public long decodeMs,ocrMs;}
+ public static final class Stats {public int frames,ocrMatches,dropped;public long decodeMs,ocrMs;}
  private static void active(Control c)throws Cancelled{if(!c.active())throw new Cancelled();}
  private static void model(Context c,File root,String lang)throws IOException{File data=new File(root,"tessdata/"+lang+".traineddata");if(data.isFile()&&data.length()>1000000)return;data.getParentFile().mkdirs();File pending=new File(data.getPath()+".tmp");try(InputStream in=c.getAssets().open("ai-skip-ocr/"+lang+".traineddata");OutputStream out=new FileOutputStream(pending)){byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);}if(!pending.renameTo(data)){pending.delete();throw new IOException("Local model unavailable");}}
+ /** Fast grid + OCR-on-candidates scan; the old frame-by-frame OCR stays as a fallback for decoders that refuse flexible YUV. */
  public static SkipPolicy.Segment[] scan(Context context,File video,long duration,boolean automatic,Control control,Stats stats)throws Exception{
+  try{return OverlayScan.scan(context,video,duration,automatic,control,stats);}
+  catch(Cancelled c){throw c;}
+  catch(Exception e){android.util.Log.w("AISkipLocal","Overlay scan failed, legacy OCR: "+e.getClass().getSimpleName()+" "+e.getMessage());}
+  return scanLegacy(context,video,duration,automatic,control,stats);
+ }
+ static TessBaseAPI ocr(Context context)throws IOException{File root=new File(context.getFilesDir(),"ai-skip-ocr");model(context,root,"eng");model(context,root,"rus");TessBaseAPI tess=new TessBaseAPI();if(!tess.init(root.getAbsolutePath(),"rus+eng",TessBaseAPI.OEM_LSTM_ONLY)){tess.recycle();throw new IOException("Local OCR initialization failed");}tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT);return tess;}
+ static SkipPolicy.Segment[] scanLegacy(Context context,File video,long duration,boolean automatic,Control control,Stats stats)throws Exception{
+
   if(android.os.Build.VERSION.SDK_INT<27)throw new IOException("Local video frames require Android 8.1");
   android.app.ActivityManager manager=(android.app.ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);if(manager!=null){android.app.ActivityManager.MemoryInfo memory=new android.app.ActivityManager.MemoryInfo();manager.getMemoryInfo(memory);if(memory.lowMemory||memory.availMem<192L*1024*1024)throw new IOException("Local scan paused for memory pressure");}
   active(control);File root=new File(context.getFilesDir(),"ai-skip-ocr");model(context,root,"eng");model(context,root,"rus");

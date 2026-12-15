@@ -22,6 +22,8 @@ final class Brand {
  static final String NAME="FraxTok";
  static final String ORIGINAL="TikTok You";
  static final String DEAD="https://127.0.0.1:9/";
+ /** The base mod's pink accent; FraxTok uses its own lime-green one (logo colour is #D7FF3A, darker here so white text and the lime logo both stand out). */
+ static final String ORIGINAL_ACCENT="#FE2B54",ACCENT="#4E8A00";
  private static final String[] SERVERS={"https://api.ttyou.app/","https://tiktokyou.yzewe.ru/","https://tiktokyou-fb.yzewe.ru/"};
  private static final String[] LINKS={"https://t.me/tikyoutok","https://ttyou.app/","https://tiktokyou.ru/","https://t.me/tt_ubot"};
 
@@ -29,6 +31,7 @@ final class Brand {
 
  static String rewrite(String s){
   if(s==null||s.isEmpty())return s;
+  if(s.equals(ORIGINAL_ACCENT))return ACCENT;
   for(String server:SERVERS)if(s.startsWith(server))return DEAD+s.substring(server.length());
   for(String link:LINKS)if(s.startsWith(link))return DEAD;
   if(s.indexOf(ORIGINAL)<0)return s;
@@ -58,6 +61,7 @@ final class Brand {
 
  private static void walk(View v,Activity a){
   if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)walk(g.getChildAt(i),a);return;}
+  if(v instanceof android.widget.ImageView){tint((android.widget.ImageView)v);return;}
   if(!(v instanceof TextView))return;
   TextView t=(TextView)v;CharSequence cs=t.getText();if(cs==null)return;String s=cs.toString().trim();
   if(s.equals(ORIGINAL)){t.setText(NAME);return;}
@@ -68,6 +72,17 @@ final class Brand {
    return;
   }
   for(String h:HIDE)if(s.equals(h)){hide(t);return;}
+ }
+
+ /** Settings icons are one-colour glyphs (black in the base mod): FraxTok draws them in its accent. Colour icons (flags, avatars) stay. */
+ private static void tint(android.widget.ImageView v){
+  if("fraxtok-tint".equals(v.getTag()))return;
+  android.graphics.drawable.Drawable d=v.getDrawable();if(!(d instanceof android.graphics.drawable.BitmapDrawable))return;
+  android.graphics.Bitmap b=((android.graphics.drawable.BitmapDrawable)d).getBitmap();if(b==null||b.getWidth()>200||b.getHeight()>200)return;
+  int opaque=0;float[] hsv=new float[3];
+  for(int y=0;y<b.getHeight();y+=3)for(int x=0;x<b.getWidth();x+=3){int c=b.getPixel(x,y);if((c>>>24)<128)continue;android.graphics.Color.colorToHSV(c,hsv);if(hsv[1]>.25f&&hsv[2]>.2f)return;opaque++;}
+  if(opaque<4)return;
+  v.setColorFilter(android.graphics.Color.parseColor(ACCENT),android.graphics.PorterDuff.Mode.SRC_IN);v.setTag("fraxtok-tint");
  }
 
  /** Nearest clickable view among the text and its three closest parents (a settings row). */

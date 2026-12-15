@@ -11,7 +11,7 @@ final class AdEvidence {
   return ("embedded_sponsor".equals(context)||"standalone_ad".equals(context))&&("purchase_offer".equals(cue)||"promo_code".equals(cue)||"install_or_visit_offer".equals(cue)||"paid_partnership".equals(cue));
  }
  private static boolean evidence(String context,String cue,String quote){
-  return contextValid(context,cue)&&OfferProof.explicit(quote);
+  return contextValid(context,cue)&&(OfferProof.explicit(quote)||LocalEvidence.overlayOffer(quote));
  }
  static boolean automatic(String context,long start,long end,long duration){
   return ("embedded_sponsor".equals(context)||"standalone_ad".equals(context))&&duration>0&&end-start<duration*.65;

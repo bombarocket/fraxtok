@@ -38,6 +38,11 @@ Later releases from this repository install over the previous one and keep your 
 
 Detected ads are skipped automatically by default; tap "Undo" if a skip was wrong. Turn off "Skip every detected ad" to auto-skip only segments with verified boundaries.
 
+## Other
+
+- The profile viewers list shows how many times each person visited. TikTok only reports the latest visit, so visits are counted on the phone starting with v34.
+- Streak auto-renewal sends messages one by one with pauses so TikTok does not block them as spam.
+
 ## Privacy
 
 The API key is stored only in the app's preferences on your device. In cloud mode, video clips, captions and the description go directly to the provider you chose (`generativelanguage.googleapis.com` or `openrouter.ai`). Offline mode makes no AI requests.

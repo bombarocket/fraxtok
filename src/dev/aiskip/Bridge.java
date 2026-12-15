@@ -87,7 +87,7 @@ public final class Bridge {
    recoverActivity();
    if(prefs.getBoolean("debug_native_checks",false))MAIN.postDelayed(NativeDiagnostics::run,1500);
    MAIN.postDelayed(()->Updater.check(false),4000);
-   MAIN.postDelayed(Stats::maybePing,20000);
+   MAIN.postDelayed(Stats::maybePing,20000);MAIN.postDelayed(OverlayProbe::maybeStart,8000);StreakPacer.install(app.getClassLoader());ProfileViews.install(app.getClassLoader());
    if(prefs.getBoolean("debug_local_probe",false))MAIN.postDelayed(LocalProbe::start,5000);
    if(!OfflineSpeech.selected()&&!prefs.getBoolean("debug_speech_probe",false)&&(!prefs.getBoolean("local_visual",true)||prefs.getBoolean("cloud_fallback",true)))ModelCatalog.refresh(false);
    if(prefs.getBoolean("debug_speech_probe",false))MAIN.postDelayed(SpeechProbe::start,3000);
