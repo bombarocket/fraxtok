@@ -1,7 +1,8 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v35/FraxTok-47.9.3.apk",
-  "sha256": "AF6DA5855DCDDF65FA255917BB87596A65915157EC08E153AFC8CE5CAD356EC2",
-  "build": 35,
-  "version": "v35",
-  "notes": "Раздел «Приватность и чаты»: PIN на переписки, вопрос перед лайком, заметки, статистика чатов. Экспорт переписки из меню чата. TikTok больше не подвисает после запуска. / Privacy and chats page, chat export, no freeze after start."
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v36/FraxTok-47.9.3.apk",
+  "sha256": "2B4157EDC8238DC8B3775CE5C11E68AF3580A158F489DC1988D6107F845A934A",
+  "build": 36,
+  "minBuild": 36,
+  "version": "v36",
+  "notes": "TikTok больше не закрывается при сворачивании, исправлен вылет на Android 11, экспорт переписки находит чат. С этой версии обновления могут быть обязательными. / No more closing when minimized, Android 11 crash fix, chat export fix."
 }
