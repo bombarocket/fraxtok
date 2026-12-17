@@ -1,7 +1,7 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v34/FraxTok-47.9.3.apk",
-  "sha256": "93017B509D78C2A7F68AA0427ABB0A9415A9BBDFBCCB14EEE0F6FA0CDB1FBD80",
-  "build": 34,
-  "version": "v34",
-  "notes": "Баннеры с рекламой ищутся прямо на телефоне, в том числе без интернета. В просмотрах профиля видно, сколько раз человек заходил. Автопродление огоньков больше не ловит спам-блок. Новый вид настроек. / On-device banner detection (works offline), profile visit counts, paced streak sends, new settings look."
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v35/FraxTok-47.9.3.apk",
+  "sha256": "AF6DA5855DCDDF65FA255917BB87596A65915157EC08E153AFC8CE5CAD356EC2",
+  "build": 35,
+  "version": "v35",
+  "notes": "Раздел «Приватность и чаты»: PIN на переписки, вопрос перед лайком, заметки, статистика чатов. Экспорт переписки из меню чата. TikTok больше не подвисает после запуска. / Privacy and chats page, chat export, no freeze after start."
 }
