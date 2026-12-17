@@ -52,8 +52,21 @@ public final class OverlayScanTest {
 
   I18n.testOverride=true;
   check(ProfileViews.visitsText(1).equals("1 раз")&&ProfileViews.visitsText(3).equals("3 раза")&&ProfileViews.visitsText(5).equals("5 раз")&&ProfileViews.visitsText(12).equals("12 раз")&&ProfileViews.visitsText(22).equals("22 раза"),"Russian visit plurals");
+  check(ProfileViews.guestText(3).equals("Заходит в твой профиль уже 3 раза")&&ProfileViews.guestText(5).equals("Заходит в твой профиль уже 5 раз"),"guest notification RU");
   I18n.testOverride=false;
+  check(ProfileViews.guestText(4).equals("Visited your profile 4 times"),"guest notification EN");
   check(ProfileViews.visitsText(1).equals("1 visit")&&ProfileViews.visitsText(4).equals("4 visits"),"English visit plurals");
+  java.util.Calendar at=java.util.Calendar.getInstance();at.set(2026,11,15,9,5,0);long t=at.getTimeInMillis();
+  check(ActiveTime.clock(t,true).equals("9:05")&&ActiveTime.clock(t,false).equals("9:05 AM"),"active clock 24h/12h");
+  at.set(2026,11,15,0,30,0);check(ActiveTime.clock(at.getTimeInMillis(),false).equals("12:30 AM"),"active clock midnight");
+  check(ActiveTime.label("14:32",false,true).equals("В сети в 14:32")&&ActiveTime.label("23:10",true,true).equals("В сети вчера в 23:10")&&ActiveTime.label("2:05 PM",true,false).equals("Active yesterday at 2:05 PM"),"active labels");
+  check(Power.decide(15,false,20)&&Power.decide(20,false,20)&&!Power.decide(21,false,20)&&!Power.decide(5,true,20)&&!Power.decide(-1,false,20),"battery saver rule");
+  check(SkipStats.duration(8040000,true).equals("2 ч 14 мин")&&SkipStats.duration(840000,true).equals("14 мин")&&SkipStats.duration(45000,false).equals("45 s")&&SkipStats.duration(-5,true).equals("0 с"),"skip stats duration");
+  check("fraspix1".equals(Badges.handleOf(" @FraSpix1 "))&&Badges.handleOf("fraspix1")==null&&Badges.handleOf("@fraspix1  ◆ автор FraxTok")==null&&"◆ автор FraxTok".equals(Badges.label("dev",true))&&Badges.label("<b>x</b>",true)==null,"badge handle and label");
+  long now=1800000000L;check(LikeGuard.ask(1,0,false,now-40*86400L,now,30)&&!LikeGuard.ask(0,0,false,now-400*86400L,now,30)&&LikeGuard.ask(0,0,true,now-31*86400L,now,30)&&!LikeGuard.ask(2,1,false,now-5*86400L,now,30)&&"тест".equals(Notes.clean("  тест\n"))&&Notes.clean(new String(new char[99]).replace((char)0,(char)120)).length()==Notes.MAX,"like guard rule and note cleaning");
+  check(ChatLock.valid("1234")&&!ChatLock.valid("12a4")&&!ChatLock.valid("123")&&ChatLock.hash("s","1234").equals(ChatLock.hash("s","1234"))&&!ChatLock.hash("s","1234").equals(ChatLock.hash("t","1234"))&&ChatLock.locked(10000000L)==(ChatLock.unlockedAt==0||true),"chat lock pin rules");
+  {long me=1,h=3600000L;java.util.List<long[]> m=new java.util.ArrayList<>();m.add(new long[]{1,0});m.add(new long[]{2,60000});m.add(new long[]{1,180000});m.add(new long[]{2,10*h});ChatStats.Result r=ChatStats.compute(m,me);check(r.mine==2&&r.theirs==2&&r.starts==2&&r.startedByMe==1&&r.myReplies==1&&r.myReplySum==120000&&r.theirReplies==1&&r.theirReplySum==60000&&"@a".equals(ChatStats.partner("0:1:5000:9000",9000,java.util.Collections.singletonMap(5000L,"@a"))),"chat stats");}
+  check("hi".equals(ChatExport.label(7,"{\"text\":\"hi\",\"aweType\":700}"))&&ChatExport.esc("<a&\"").equals("&lt;a&amp;&quot;")&&ChatExport.label(17,"").startsWith("[")&&ChatExport.CONV.matcher("x 0:1:12:34 y").find(),"chat export");
   I18n.testOverride=null;
   System.out.println("PASS: "+checks+" overlay detector checks");
  }

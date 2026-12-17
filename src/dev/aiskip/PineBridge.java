@@ -34,6 +34,8 @@ public final class PineBridge {
   synchronized(hooks){
    MethodHook.Unhook existing=hooks.get(target);if(existing!=null)return Pine.getHookRecord(Pine.getArtMethod(target)).backup;
    final String name=target.getDeclaringClass().getName()+"."+target.getName();
+   // Ghost mode's intercept() hook keeps a Pine backup frame alive for the whole network call: SIGSEGV on Android 13.
+   if(name.equals("com.bytedance.retrofit2.CallServerInterceptor.intercept")&&target instanceof Method&&GhostNet.install(target.getDeclaringClass()))return target;
    MethodHook adapter=new MethodHook(){@Override public void beforeCall(Pine.CallFrame frame){
     if(trace){if(traced.add(name))android.util.Log.i(TAG,"First call: "+name);if(name.endsWith("CallServerInterceptor.intercept"))tracePath(frame.args);}
     Object[] args=frame.args;if(!Modifier.isStatic(target.getModifiers())){Object[] all=new Object[args.length+1];all[0]=frame.thisObject;System.arraycopy(args,0,all,1,args.length);args=all;}

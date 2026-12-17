@@ -10,7 +10,7 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=34;
+ static final int MOD_BUILD=35;
  static final String MOD_VERSION="v34";
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
  static volatile boolean checking;

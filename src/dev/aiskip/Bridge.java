@@ -87,12 +87,16 @@ public final class Bridge {
    recoverActivity();
    if(prefs.getBoolean("debug_native_checks",false))MAIN.postDelayed(NativeDiagnostics::run,1500);
    MAIN.postDelayed(()->Updater.check(false),4000);
-   MAIN.postDelayed(Stats::maybePing,20000);MAIN.postDelayed(OverlayProbe::maybeStart,8000);StreakPacer.install(app.getClassLoader());ProfileViews.install(app.getClassLoader());
+   MAIN.postDelayed(Stats::maybePing,20000);MAIN.postDelayed(OverlayProbe::maybeStart,8000);ClassLoader cl=app.getClassLoader();CrashReport.installHandler();Experiments.boot();
+   // Feature hooks look up TikTok classes from split dex files, which took ~2.5 s of the main thread on cold start.
+   // They are not needed for the first screen, so they install on one low-priority thread once TikTok has drawn.
+   MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("streak",()->StreakPacer.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("active",()->ActiveTime.install(cl));timed("badges",()->Badges.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);
    if(prefs.getBoolean("debug_local_probe",false))MAIN.postDelayed(LocalProbe::start,5000);
    if(!OfflineSpeech.selected()&&!prefs.getBoolean("debug_speech_probe",false)&&(!prefs.getBoolean("local_visual",true)||prefs.getBoolean("cloud_fallback",true)))ModelCatalog.refresh(false);
    if(prefs.getBoolean("debug_speech_probe",false))MAIN.postDelayed(SpeechProbe::start,3000);
   }catch(Throwable t){initialized=false;android.util.Log.e("AISkip","Initialization failed: "+t.getClass().getSimpleName());for(StackTraceElement frame:t.getStackTrace())android.util.Log.e("AISkip","  at "+frame);}
  }
+ static void timed(String n,Runnable r){long t=android.os.SystemClock.uptimeMillis();try{r.run();}catch(Throwable e){android.util.Log.w("AISkip","init "+n+" failed");}android.util.Log.i("AISkip","init "+n+" "+(android.os.SystemClock.uptimeMillis()-t)+"ms");}
  static boolean enabled(){return prefs!=null&&prefs.getBoolean("enabled",true)&&(OfflineSpeech.selected()||prefs.getBoolean("local_visual",true)||!Providers.key().isEmpty());}
  static void reportFailure(String id,String message){
   prefs.edit().putString("last_error",message).putLong("last_error_time",System.currentTimeMillis()).apply();
@@ -143,7 +147,7 @@ public final class Bridge {
    Method method=manager.getClass().getMethod("seek",float.class);method.setAccessible(true);method.invoke(manager,percentage);
    android.util.Log.i("AISkip","Seek "+id+" from="+from+" target="+target+" undo="+!allowUndo);
    POLICY.suppress(segment.start);hideChip();
-   if(allowUndo){prefs.edit().putInt("skips",prefs.getInt("skips",0)+1).apply();showChip("undo:"+id,I18n.t("Реклама пропущена · Вернуть","Ad skipped · Undo"),()->{POLICY.suppress(segment.start);seek(player,id,Math.max(0,from-100),duration,segment,from,false);},4000);}
+   if(allowUndo){prefs.edit().putInt("skips",prefs.getInt("skips",0)+1).apply();SkipStats.skipped(from,clampedTarget);showChip("undo:"+id,I18n.t("Реклама пропущена · Вернуть","Ad skipped · Undo"),()->{POLICY.suppress(segment.start);SkipStats.undone(from,clampedTarget);seek(player,id,Math.max(0,from-100),duration,segment,from,false);},4000);}
   }catch(Throwable t){status=I18n.t("Не удалось перемотать этот ролик","Could not seek this video");android.util.Log.w("AISkip","Seek failed: "+t.getClass().getSimpleName());}
  }
  static void showChip(String tag,String text,Runnable action,long timeout){

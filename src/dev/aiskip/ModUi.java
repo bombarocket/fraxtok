@@ -29,6 +29,8 @@ final class ModUi {
    LinearLayout card=card(theme);card.setTag(TAG);
    TextView value=new TextView(a);value.setText(Bridge.enabled()?I18n.t("Включён","Enabled"):I18n.t("Настроить","Set up"));
    card.addView(row(theme,"ic_live",I18n.t("Автопропуск рекламы","AI Ad Skipper"),value,()->page(a,theme)));
+   TextView privValue=new TextView(a);privValue.setText(ChatLock.enabled()?I18n.t("PIN включён","PIN on"):"");
+   card.addView(row(theme,"ic_hideonline",I18n.t("Приватность и чаты","Privacy & chats"),privValue,()->privacyPage(a,theme)));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=Bridge.dp(a,10);body.addView(card,1,lp);
   }catch(Throwable t){android.util.Log.w("AISkip","Settings attach: "+t.getClass().getSimpleName());}
  }
@@ -50,25 +52,90 @@ final class ModUi {
  static LinearLayout card(Object theme)throws Exception{return (LinearLayout)Bridge.method(theme.getClass(),"c").invoke(theme);}
  static View row(Object theme,String icon,String text,TextView value,Runnable action)throws Exception{return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,TextView.class,Runnable.class).invoke(theme,icon,text,value,action);}
  static int textColor(Object theme){try{return (Integer)Bridge.method(theme.getClass(),"e").invoke(theme);}catch(Exception ignored){return 0xFF161823;}}
- static View toggle(Activity a,Object theme,String text,String key,boolean defaultValue)throws Exception{
+ static View toggle(Activity a,Object theme,String text,String key,boolean defaultValue)throws Exception{return toggle(a,theme,text,key,defaultValue,"ic_live");}
+ static View toggle(Activity a,Object theme,String text,String key,boolean defaultValue,String icon)throws Exception{
   Class<?> listener=Class.forName("Z.gi",true,theme.getClass().getClassLoader());
   Object proxy=java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(),new Class<?>[]{listener},(p,m,args)->{
    if(m.getName().equals("a")){Bridge.prefs.edit().putBoolean(key,(Boolean)args[0]).apply();Bridge.changed();return null;}
    if(m.getName().equals("hashCode"))return System.identityHashCode(p);if(m.getName().equals("equals"))return p==args[0];return "AI skip option";
   });
-  return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,text,"ic_live",Bridge.prefs.getBoolean(key,defaultValue),proxy);
+  return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,text,icon,Bridge.prefs.getBoolean(key,defaultValue),proxy);
  }
  static void heading(Activity a,Object theme,LinearLayout body,String text){TextView t=new TextView(a);t.setText(text);t.setTextColor(0xFF888888);t.setTextSize(14);t.setPadding(Bridge.dp(a,16),Bridge.dp(a,18),Bridge.dp(a,16),Bridge.dp(a,8));body.addView(t);}
  static void note(Activity a,Object theme,LinearLayout body,String text){TextView t=new TextView(a);t.setText(text);t.setTextSize(13);t.setTextColor(0xFF858585);t.setPadding(Bridge.dp(a,16),Bridge.dp(a,8),Bridge.dp(a,16),Bridge.dp(a,8));t.setLineSpacing(Bridge.dp(a,2),1);body.addView(t);}
  static TextView value(Activity a,String text){TextView v=new TextView(a);v.setText(text);return v;}
- static void page(Activity a,Object theme){
+ static void page(Activity a,Object theme){openPage(a,theme,I18n.t("Автопропуск рекламы","AI Ad Skipper"),body->adSkip(a,theme,body));}
+ static void privacyPage(Activity a,Object theme){openPage(a,theme,I18n.t("Приватность и чаты","Privacy & chats"),body->privacy(a,theme,body));}
+ static Dialog current;
+ static void openPage(Activity a,Object theme,String title,Consumer<LinearLayout> content){
   try{
-   Dialog dialog=new Dialog(a);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+   Dialog dialog=new Dialog(a);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);current=dialog;
    ClassLoader cl=theme.getClass().getClassLoader();Class<?> sf=Class.forName("Z.sf",true,cl),hi=theme.getClass(),ag=Class.forName("Z.ag",true,cl);
    int top=(Integer)Bridge.field(a,"b"),bottom=(Integer)Bridge.field(a,"c");
    Object builder=ag.getConstructor(sf,hi,int.class,int.class,Consumer.class).newInstance(a,theme,top,bottom,(Consumer<Object>)x->{});
-   View frame=(View)Bridge.method(ag,"a",String.class,Consumer.class).invoke(builder,I18n.t("Автопропуск рекламы","AI Ad Skipper"),(Consumer<LinearLayout>)body->{
+   View frame=(View)Bridge.method(ag,"a",String.class,Consumer.class).invoke(builder,title,(Consumer<LinearLayout>)body->{
     try{
+     content.accept(body);
+    }catch(Throwable t){note(a,theme,body,I18n.t("Не удалось открыть настройки: ","Could not load settings: ")+t.getClass().getSimpleName());}
+   });
+   if(frame instanceof ViewGroup){ViewGroup g=(ViewGroup)frame;for(int i=0;i<g.getChildCount();i++)if(g.getChildAt(i) instanceof ImageView)g.getChildAt(i).setOnClickListener(v->dialog.dismiss());}
+   dialog.setContentView(frame);Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);w.setStatusBarColor(0);w.setNavigationBarColor(0);w.getDecorView().setSystemUiVisibility(a.getWindow().getDecorView().getSystemUiVisibility());}
+   dialog.show();if(w!=null){w.setLayout(-1,-1);boolean dark=(Boolean)Bridge.field(theme,"b");w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));}
+  }catch(Throwable t){Toast.makeText(a,I18n.t("Не удалось открыть раздел AI","Could not open AI section"),Toast.LENGTH_SHORT).show();android.util.Log.w("AISkip","Settings page: "+t.getClass().getSimpleName());}
+ }
+ static Object sheet(Activity a,String title,String subtitle)throws Exception{
+  Class<?> cls=Class.forName("Z.fc",true,a.getClassLoader());Object fc=cls.getConstructor(Activity.class).newInstance(a);Bridge.method(cls,"b",CharSequence.class).invoke(fc,title);if(subtitle!=null)Bridge.method(cls,"a",CharSequence.class).invoke(fc,subtitle);return fc;
+ }
+ static LinearLayout sheetContent(Object sheet)throws Exception{return (LinearLayout)Bridge.method(sheet.getClass(),"a").invoke(sheet);}
+ static Dialog sheetDialog(Object sheet)throws Exception{return (Dialog)Bridge.field(sheet,"b");}
+ static void showSheet(Object sheet)throws Exception{Bridge.method(sheet.getClass(),"g").invoke(sheet);}
+ static String modelLabel(String id){return id.replace("gemini-", "Gemini ").replace("-preview", "");}
+ static void providers(Activity a,Object theme,Dialog parent){try{Object sheet=sheet(a,I18n.t("Сервис анализа","AI Provider"),I18n.t("Отдельный ключ для каждого сервиса. Платные модели и автоматический переход между сервисами отключены.","Each provider uses its own key. Paid models and automatic cross-provider switching are disabled."));for(String id:new String[]{"gemini","openrouter"})sheetContent(sheet).addView(row(theme,"ic_live",id.equals("gemini")?"Google Gemini":I18n.t("OpenRouter · эксперимент","OpenRouter · experimental"),null,()->{Bridge.prefs.edit().putString("provider",id).apply();Bridge.changed();ModelCatalog.refresh(true);try{sheetDialog(sheet).dismiss();parent.dismiss();page(a,theme);}catch(Exception ignored){}}));showSheet(sheet);}catch(Throwable ignored){}}
+ static void models(Activity a,Object theme,TextView value){
+  try{Object s=sheet(a,I18n.t("Бесплатная модель","Free Model"),Providers.external()?I18n.t("Только подтверждённые модели :free с видео, звуком и нулевой ценой. Сначала обнови список моделей.","Strictly verified :free multimodal models with zero cost. Refresh models first."):I18n.t("Только модели с ненулевой бесплатной квотой на твоём скриншоте. Остаток квоты проекта проверяется по ответам API.","Free-tier Gemini models only. Live project quota is tracked from API responses."));LinearLayout body=sheetContent(s);
+   java.util.List<String> ids=new java.util.ArrayList<>();if(Providers.external())ids.addAll(Bridge.prefs.getStringSet("or_free_video_models",java.util.Collections.emptySet()));else ids.addAll(java.util.Arrays.asList(FreeModels.GOOGLE));
+   for(String id:ids){TextView checked=value(a,id.equals(Providers.model())?"✓":"");body.addView(row(theme,"ic_live",modelLabel(id),checked,()->{Bridge.prefs.edit().putString(Providers.modelName(),id).apply();Bridge.changed();value.setText(modelLabel(id));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));}if(ids.isEmpty())note(a,theme,body,I18n.t("Список пуст. Нажми «Проверить модели и подключение».","List is empty. Tap \"Test key & refresh models\"."));showSheet(s);
+  }catch(Throwable ignored){}
+ }
+ static void ahead(Activity a,Object theme,TextView value){try{Object s=sheet(a,I18n.t("Роликов наперёд","Prefetch ahead"),I18n.t("0 — только текущий. 1 — следующий готовится одновременно на Wi-Fi. На мобильной сети подготовка наперёд выключена автоматически.","0 — active video only. 1 — prefetch next video on Wi-Fi. Prefetch is off on mobile data."));for(int n:new int[]{0,1})sheetContent(s).addView(row(theme,"ic_autotease",String.valueOf(n),null,()->{Bridge.prefs.edit().putInt("ahead",n).apply();Bridge.changed();value.setText(String.valueOf(n));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));showSheet(s);}catch(Throwable ignored){}}
+ static void mediaCap(Activity a,Object theme,TextView value){try{Object s=sheet(a,I18n.t("Медиатрафик анализа в сутки","Daily analysis traffic cap"),I18n.t("При достижении лимита новые видео не загружаются. Сохранённые результаты остаются доступны.","Stops new media downloads once reached; cached ad marks still work."));for(int n:new int[]{25,50,100,250,500})sheetContent(s).addView(row(theme,"ic_settings",n+I18n.t(" МиБ"," MiB"),null,()->{Bridge.prefs.edit().putInt("media_cap_mib",n).apply();Bridge.changed();value.setText(n+I18n.t(" МиБ"," MiB"));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));showSheet(s);}catch(Throwable ignored){}}
+ static void batteryLevel(Activity a,Object theme,TextView value){try{Object s=sheet(a,I18n.t("Порог экономии заряда","Battery saver threshold"),I18n.t("Ниже этого заряда без зарядки тяжёлая проверка на паузе.","Below this level, when not charging, heavy checks pause."));for(int n:new int[]{10,15,20,30,50})sheetContent(s).addView(row(theme,"ic_settings",n+"%",null,()->{Bridge.prefs.edit().putInt("battery_saver_level",n).apply();Bridge.changed();value.setText(n+"%");try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));showSheet(s);}catch(Throwable ignored){}}
+ static void dailyCap(Activity a,Object theme,TextView value){try{Object s=sheet(a,I18n.t("Запросов API в сутки","Daily mobile API limit"),I18n.t("Счётчик этого устройства. Google также учитывает обращения с других устройств проекта.","Device counter; Google also enforces shared project limits across devices."));for(int n:new int[]{50,100,200,400,500})sheetContent(s).addView(row(theme,"ic_settings",String.valueOf(n),null,()->{Bridge.prefs.edit().putInt("daily_cap",n).apply();Bridge.changed();value.setText(String.valueOf(n));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));showSheet(s);}catch(Throwable ignored){}}
+ static void notes(Activity a,Object theme,TextView count){
+  try{Object s=sheet(a,I18n.t("Заметки о людях","Notes about people"),I18n.t("Видна только тебе, рядом с @ником в профиле. Пустая заметка удаляет её.","Only you see it, next to the @handle on their profile. Empty text deletes it."));LinearLayout body=sheetContent(s);
+   EditText handle=new EditText(a);handle.setSingleLine(true);handle.setTextColor(textColor(theme));handle.setHint("@nick");body.addView(handle,new LinearLayout.LayoutParams(-1,-2));
+   EditText note=new EditText(a);note.setSingleLine(true);note.setTextColor(textColor(theme));note.setHint(I18n.t("Заметка","Note"));note.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(Notes.MAX)});body.addView(note,new LinearLayout.LayoutParams(-1,-2));
+   for(String h:Notes.handles())body.addView(row(theme,"ic_settings","@"+h+" · "+Notes.get(h),null,()->{handle.setText("@"+h);note.setText(Notes.get(h));}));
+   Bridge.method(s.getClass(),"a",CharSequence.class,Runnable.class).invoke(s,I18n.t("Сохранить","Save"),(Runnable)()->{if(!Notes.set(handle.getText().toString(),note.getText().toString()))Toast.makeText(a,I18n.t("Неверный @ник","Invalid @handle"),Toast.LENGTH_SHORT).show();else{count.setText(String.valueOf(Notes.handles().size()));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}});showSheet(s);
+  }catch(Throwable ignored){}
+ }
+ static void chatPin(Activity a,Object theme,TextView value){
+  try{Object s=sheet(a,I18n.t("PIN на чаты","PIN for chats"),I18n.t("4–8 цифр. Хранится только хэш. Пустое поле выключает защиту.","4–8 digits. Only a hash is stored. Leave empty to turn it off."));LinearLayout body=sheetContent(s);
+   EditText input=new EditText(a);input.setSingleLine(true);input.setTextColor(textColor(theme));input.setHint("PIN");input.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);body.addView(input,new LinearLayout.LayoutParams(-1,-2));
+   Bridge.method(s.getClass(),"a",CharSequence.class,Runnable.class).invoke(s,I18n.t("Сохранить","Save"),(Runnable)()->{String p=input.getText().toString().trim();
+    if(p.isEmpty())Bridge.prefs.edit().putBoolean("chat_lock",false).remove("chat_lock_hash").remove("chat_lock_salt").apply();
+    else if(!ChatLock.setPin(p)){Toast.makeText(a,I18n.t("Нужно 4–8 цифр","Use 4–8 digits"),Toast.LENGTH_SHORT).show();return;}
+    value.setText(ChatLock.enabled()?I18n.t("Включён","On"):I18n.t("Выключен","Off"));try{sheetDialog(s).dismiss();}catch(Exception ignored){}});showSheet(s);
+  }catch(Throwable ignored){}
+ }
+ static void chatStats(Activity a){
+  new Thread(()->{java.util.List<ChatStats.Result> list=ChatStats.load(15);StringBuilder s=new StringBuilder();
+   for(ChatStats.Result r:list)s.append(r.who).append('\n').append(ChatStats.line(r,I18n.ru())).append("\n\n");
+   String text=s.length()==0?I18n.t("Переписок пока нет.","No chats yet."):s.toString().trim();
+   a.runOnUiThread(()->{ScrollView sv=new ScrollView(a);TextView t=new TextView(a);t.setText(text);t.setTextIsSelectable(true);int p=(int)(20*a.getResources().getDisplayMetrics().density);t.setPadding(p,p/2,p,p/2);sv.addView(t);
+    try{Object sh=sheet(a,I18n.t("Статистика переписки","Chat statistics"),I18n.t("Считается на телефоне, никуда не отправляется","Computed on this phone, never sent anywhere"));t.setTextSize(15);t.setLineSpacing(0,1.2f);sheetContent(sh).addView(sv,new LinearLayout.LayoutParams(-1,Math.min(Bridge.dp(a,420),a.getResources().getDisplayMetrics().heightPixels*2/3)));showSheet(sh);}catch(Throwable e){new AlertDialog.Builder(a).setView(sv).setPositiveButton("OK",null).show();}});
+  },"fraxtok-chat-stats").start();
+ }
+ static void key(Activity a,Object theme,TextView value){
+  try{Object s=sheet(a,I18n.t("Ключ ","API Key · ")+Providers.label(),I18n.t("Сохраняется только на этом устройстве.","Stored locally on this device only."));LinearLayout body=sheetContent(s);EditText input=new EditText(a);input.setSingleLine(true);input.setTextColor(textColor(theme));input.setHint(I18n.t("Вставь ключ API","Paste API key"));input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);input.setText(Providers.key());body.addView(input,new LinearLayout.LayoutParams(-1,-2));
+   Bridge.method(s.getClass(),"a",CharSequence.class,Runnable.class).invoke(s,I18n.t("Сохранить","Save"),(Runnable)()->{Bridge.prefs.edit().putString(Providers.keyName(),input.getText().toString().trim()).apply();Bridge.changed();ModelCatalog.refresh(true);value.setText(input.getText().length()>0?I18n.t("Настроен","Configured"):I18n.t("Не задан","Not set"));try{sheetDialog(s).dismiss();}catch(Exception ignored){}});showSheet(s);
+  }catch(Throwable ignored){}
+ }
+ static void ping(Activity a){
+  if(!Providers.external()&&Providers.key().isEmpty()){Toast.makeText(a,I18n.t("Сначала добавь ключ API","Add an API key first"),Toast.LENGTH_SHORT).show();return;}
+  ModelCatalog.refresh(true);Toast.makeText(a,I18n.t("Проверяем ключ и модели без пробной генерации","Testing key & refreshing model list"),Toast.LENGTH_SHORT).show();
+ }
+ static void adSkip(Activity a,Object theme,LinearLayout body){Dialog dialog=current;try{
      LinearLayout main=card(theme);body.addView(main);
      main.addView(toggle(a,theme,I18n.t("Включить анализ рекламы","Enable ad analysis"),"enabled",true));
      main.addView(toggle(a,theme,I18n.t("Пропускать автоматически","Auto-skip verified ads"),"auto",true));
@@ -85,6 +152,11 @@ final class ModUi {
       "Для коротких рекламных баннеров уточняется появление и исчезновение картинки, включая её анимацию. Название бренда или логотип на одежде сами по себе больше не считаются рекламным предложением. Старые отметки с неподтверждёнными границами остаются ручными до новой проверки.",
       "Short animated sponsor banners are aligned to their exact entrance and exit frames. Bare brand names or clothing logos alone are ignored. Older unverified markers stay manual until re-scanned."
      ));
+     heading(a,theme,body,I18n.t("Батарея","Battery"));LinearLayout battery=card(theme);body.addView(battery);
+     battery.addView(toggle(a,theme,I18n.t("Экономия заряда","Battery saver"),"battery_saver",true,"ic_cp_battery"));
+     TextView batteryLevel=value(a,Bridge.prefs.getInt("battery_saver_level",20)+"%");
+     battery.addView(row(theme,"ic_settings",I18n.t("Включать при заряде","Turn on at"),batteryLevel,()->batteryLevel(a,theme,batteryLevel)));
+     note(a,theme,body,I18n.t("Когда заряд ниже порога и телефон не заряжается, мод ставит на паузу тяжёлую локальную проверку: распознавание баннеров, речь и анализ следующих видео. Уже найденная реклама пропускается как обычно. На зарядке всё включается само.","Below the threshold and not charging, heavy local checks pause: banner OCR, speech and analysing upcoming videos. Ads already found still skip. Everything resumes on its own while charging."));
      heading(a,theme,body,I18n.t("Локальная проверка · эксперимент","On-device mode · experimental"));LinearLayout local=card(theme);body.addView(local);
      local.addView(toggle(a,theme,I18n.t("Только локально: без API","Offline only: no API"),"local_speech",false));
      local.addView(toggle(a,theme,I18n.t("Локальный резерв при лимите облака","Offline fallback when quota limited"),"local_on_quota",true));
@@ -176,44 +248,35 @@ final class ModUi {
       "Звук и изображение отправляются выбранному сервису. У каждого сервиса отдельный ключ в закрытых настройках приложения. Переключение между сервисами только вручную. OpenRouter экспериментальный: нужен свой ключ; допускаются лишь модели :free с нулевой ценой, видео и звуком. Список не подтверждает качество распознавания.",
       "Media is sent only to your chosen provider using your private local key. OpenRouter is experimental: strictly allows :free multimodal models with zero pricing."
      ));
+     heading(a,theme,body,I18n.t("Статистика","Statistics"));LinearLayout skipStats=card(theme);body.addView(skipStats);
+     skipStats.addView(row(theme,"ic_ads",I18n.t("Пропущено реклам","Ads skipped"),value(a,String.valueOf(SkipStats.skips())),()->{}));
+     skipStats.addView(row(theme,"ic_clock",I18n.t("Сэкономлено времени","Time saved"),value(a,SkipStats.duration(SkipStats.savedMs(),I18n.ru())),()->{}));
+     skipStats.addView(row(theme,"ic_share",I18n.t("Поделиться","Share"),null,()->SkipStats.share(a)));
      heading(a,theme,body,I18n.t("Состояние","Status"));LinearLayout state=card(theme);body.addView(state);
      TextView status=new TextView(a);status.setTextSize(14);status.setTextColor(textColor(theme));status.setPadding(Bridge.dp(a,16),Bridge.dp(a,14),Bridge.dp(a,16),Bridge.dp(a,14));state.addView(status);
-     Runnable updater=new Runnable(){public void run(){status.setText(Bridge.statusText()+"\n"+TrafficGuard.summary()+"\n"+I18n.t("Проверено: ","Analyzed: ")+Bridge.prefs.getInt("analyzed",0)+I18n.t(" · Пропущено: "," · Skipped: ")+Bridge.prefs.getInt("skips",0)+"\n"+I18n.t("Запросы API: ","API requests: ")+Budget.count()+(TrafficGuard.unmeteredWifi?I18n.t(" · Wi-Fi: без лимита медиатрафика"," · Wi-Fi: unlimited media traffic"):I18n.t(" · мобильных "," · mobile ")+Budget.mobileCount()+" / "+Bridge.prefs.getInt("daily_cap",200))+"\n"+ModelCatalog.summary()+"\n"+Engine.timingSummary()+(Bridge.prefs.getString("last_error","").isEmpty()?"":I18n.t("\nПоследняя ошибка: ","\nLast error: ")+Bridge.prefs.getString("last_error","")));if(dialog.isShowing())Bridge.MAIN.postDelayed(this,1000);}};Bridge.MAIN.postDelayed(updater,100);
+     Runnable updater=new Runnable(){public void run(){status.setText(Bridge.statusText()+"\n"+TrafficGuard.summary()+"\n"+I18n.t("Проверено: ","Analyzed: ")+Bridge.prefs.getInt("analyzed",0)+I18n.t(" · Пропущено: "," · Skipped: ")+Bridge.prefs.getInt("skips",0)+"\n"+I18n.t("Запросы API: ","API requests: ")+Budget.count()+(TrafficGuard.unmeteredWifi?I18n.t(" · Wi-Fi: без лимита медиатрафика"," · Wi-Fi: unlimited media traffic"):I18n.t(" · мобильных "," · mobile ")+Budget.mobileCount()+" / "+Bridge.prefs.getInt("daily_cap",200))+"\n"+ModelCatalog.summary()+"\n"+Engine.timingSummary()+(Experiments.lastExit().isEmpty()?"":"\n"+Experiments.lastExit())+(Bridge.prefs.getString("last_error","").isEmpty()?"":I18n.t("\nПоследняя ошибка: ","\nLast error: ")+Bridge.prefs.getString("last_error","")));if(dialog.isShowing())Bridge.MAIN.postDelayed(this,1000);}};Bridge.MAIN.postDelayed(updater,100);
      state.addView(row(theme,"ic_restart",I18n.t("Проверить обновления ("+Updater.MOD_VERSION+")","Check for updates ("+Updater.MOD_VERSION+")"),null,()->Updater.check(true)));
      state.addView(row(theme,"ic_restart",I18n.t("Повторить текущий ролик","Re-analyze current video"),null,()->{Engine.completed.remove(Bridge.currentId);Engine.results.remove(Bridge.currentId);Engine.retryAfter.remove(Bridge.currentId);Engine.failures.remove(Bridge.currentId);Engine.forceRetry.add(Bridge.currentId);Object player=Bridge.controller.get();try{if(player!=null)Engine.focus(Bridge.getAweme(player),Bridge.feed);}catch(Throwable ignored){}Toast.makeText(a,I18n.t("Повторная проверка запрошена","Re-analysis requested"),Toast.LENGTH_SHORT).show();}));
      state.addView(row(theme,"ic_restart",I18n.t("Очистить результаты анализа","Clear analysis cache"),null,()->{Engine.clear();File dir=new File(Bridge.context.getCacheDir(),"ai-skip");File[] files=dir.listFiles();if(files!=null)for(File f:files)if(f.isFile()&&f.getName().endsWith(".json"))f.delete();try{Engine.mediaCache().clear();}catch(Exception ignored){}TempFiles.sweep(Bridge.context.getCacheDir(),System.currentTimeMillis(),2L*60000);Bridge.changed();Toast.makeText(a,I18n.t("Результаты очищены","Analysis cache cleared"),Toast.LENGTH_SHORT).show();}));
      state.addView(row(theme,"ic_restart",I18n.t("Очистить временные видео","Clear temp videos"),null,()->{Engine.clear();if(Engine.retainedMedia!=null)Engine.retainedMedia.clear();Bridge.changed();Toast.makeText(a,I18n.t("Временные видео очищены","Temp videos cleared"),Toast.LENGTH_SHORT).show();}));
-    }catch(Throwable t){note(a,theme,body,I18n.t("Не удалось открыть настройки: ","Could not load settings: ")+t.getClass().getSimpleName());}
-   });
-   if(frame instanceof ViewGroup){ViewGroup g=(ViewGroup)frame;for(int i=0;i<g.getChildCount();i++)if(g.getChildAt(i) instanceof ImageView)g.getChildAt(i).setOnClickListener(v->dialog.dismiss());}
-   dialog.setContentView(frame);Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);w.setStatusBarColor(0);w.setNavigationBarColor(0);w.getDecorView().setSystemUiVisibility(a.getWindow().getDecorView().getSystemUiVisibility());}
-   dialog.show();if(w!=null){w.setLayout(-1,-1);boolean dark=(Boolean)Bridge.field(theme,"b");w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));}
-  }catch(Throwable t){Toast.makeText(a,I18n.t("Не удалось открыть раздел AI","Could not open AI section"),Toast.LENGTH_SHORT).show();android.util.Log.w("AISkip","Settings page: "+t.getClass().getSimpleName());}
- }
- static Object sheet(Activity a,String title,String subtitle)throws Exception{
-  Class<?> cls=Class.forName("Z.fc",true,a.getClassLoader());Object fc=cls.getConstructor(Activity.class).newInstance(a);Bridge.method(cls,"b",CharSequence.class).invoke(fc,title);if(subtitle!=null)Bridge.method(cls,"a",CharSequence.class).invoke(fc,subtitle);return fc;
- }
- static LinearLayout sheetContent(Object sheet)throws Exception{return (LinearLayout)Bridge.method(sheet.getClass(),"a").invoke(sheet);}
- static Dialog sheetDialog(Object sheet)throws Exception{return (Dialog)Bridge.field(sheet,"b");}
- static void showSheet(Object sheet)throws Exception{Bridge.method(sheet.getClass(),"g").invoke(sheet);}
- static String modelLabel(String id){return id.replace("gemini-", "Gemini ").replace("-preview", "");}
- static void providers(Activity a,Object theme,Dialog parent){try{Object sheet=sheet(a,I18n.t("Сервис анализа","AI Provider"),I18n.t("Отдельный ключ для каждого сервиса. Платные модели и автоматический переход между сервисами отключены.","Each provider uses its own key. Paid models and automatic cross-provider switching are disabled."));for(String id:new String[]{"gemini","openrouter"})sheetContent(sheet).addView(row(theme,"ic_live",id.equals("gemini")?"Google Gemini":I18n.t("OpenRouter · эксперимент","OpenRouter · experimental"),null,()->{Bridge.prefs.edit().putString("provider",id).apply();Bridge.changed();ModelCatalog.refresh(true);try{sheetDialog(sheet).dismiss();parent.dismiss();page(a,theme);}catch(Exception ignored){}}));showSheet(sheet);}catch(Throwable ignored){}}
- static void models(Activity a,Object theme,TextView value){
-  try{Object s=sheet(a,I18n.t("Бесплатная модель","Free Model"),Providers.external()?I18n.t("Только подтверждённые модели :free с видео, звуком и нулевой ценой. Сначала обнови список моделей.","Strictly verified :free multimodal models with zero cost. Refresh models first."):I18n.t("Только модели с ненулевой бесплатной квотой на твоём скриншоте. Остаток квоты проекта проверяется по ответам API.","Free-tier Gemini models only. Live project quota is tracked from API responses."));LinearLayout body=sheetContent(s);
-   java.util.List<String> ids=new java.util.ArrayList<>();if(Providers.external())ids.addAll(Bridge.prefs.getStringSet("or_free_video_models",java.util.Collections.emptySet()));else ids.addAll(java.util.Arrays.asList(FreeModels.GOOGLE));
-   for(String id:ids){TextView checked=value(a,id.equals(Providers.model())?"✓":"");body.addView(row(theme,"ic_live",modelLabel(id),checked,()->{Bridge.prefs.edit().putString(Providers.modelName(),id).apply();Bridge.changed();value.setText(modelLabel(id));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));}if(ids.isEmpty())note(a,theme,body,I18n.t("Список пуст. Нажми «Проверить модели и подключение».","List is empty. Tap \"Test key & refresh models\"."));showSheet(s);
-  }catch(Throwable ignored){}
- }
- static void ahead(Activity a,Object theme,TextView value){try{Object s=sheet(a,I18n.t("Роликов наперёд","Prefetch ahead"),I18n.t("0 — только текущий. 1 — следующий готовится одновременно на Wi-Fi. На мобильной сети подготовка наперёд выключена автоматически.","0 — active video only. 1 — prefetch next video on Wi-Fi. Prefetch is off on mobile data."));for(int n:new int[]{0,1})sheetContent(s).addView(row(theme,"ic_autotease",String.valueOf(n),null,()->{Bridge.prefs.edit().putInt("ahead",n).apply();Bridge.changed();value.setText(String.valueOf(n));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));showSheet(s);}catch(Throwable ignored){}}
- static void mediaCap(Activity a,Object theme,TextView value){try{Object s=sheet(a,I18n.t("Медиатрафик анализа в сутки","Daily analysis traffic cap"),I18n.t("При достижении лимита новые видео не загружаются. Сохранённые результаты остаются доступны.","Stops new media downloads once reached; cached ad marks still work."));for(int n:new int[]{25,50,100,250,500})sheetContent(s).addView(row(theme,"ic_settings",n+I18n.t(" МиБ"," MiB"),null,()->{Bridge.prefs.edit().putInt("media_cap_mib",n).apply();Bridge.changed();value.setText(n+I18n.t(" МиБ"," MiB"));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));showSheet(s);}catch(Throwable ignored){}}
- static void dailyCap(Activity a,Object theme,TextView value){try{Object s=sheet(a,I18n.t("Запросов API в сутки","Daily mobile API limit"),I18n.t("Счётчик этого устройства. Google также учитывает обращения с других устройств проекта.","Device counter; Google also enforces shared project limits across devices."));for(int n:new int[]{50,100,200,400,500})sheetContent(s).addView(row(theme,"ic_settings",String.valueOf(n),null,()->{Bridge.prefs.edit().putInt("daily_cap",n).apply();Bridge.changed();value.setText(String.valueOf(n));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));showSheet(s);}catch(Throwable ignored){}}
- static void key(Activity a,Object theme,TextView value){
-  try{Object s=sheet(a,I18n.t("Ключ ","API Key · ")+Providers.label(),I18n.t("Сохраняется только на этом устройстве.","Stored locally on this device only."));LinearLayout body=sheetContent(s);EditText input=new EditText(a);input.setSingleLine(true);input.setTextColor(textColor(theme));input.setHint(I18n.t("Вставь ключ API","Paste API key"));input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);input.setText(Providers.key());body.addView(input,new LinearLayout.LayoutParams(-1,-2));
-   Bridge.method(s.getClass(),"a",CharSequence.class,Runnable.class).invoke(s,I18n.t("Сохранить","Save"),(Runnable)()->{Bridge.prefs.edit().putString(Providers.keyName(),input.getText().toString().trim()).apply();Bridge.changed();ModelCatalog.refresh(true);value.setText(input.getText().length()>0?I18n.t("Настроен","Configured"):I18n.t("Не задан","Not set"));try{sheetDialog(s).dismiss();}catch(Exception ignored){}});showSheet(s);
-  }catch(Throwable ignored){}
- }
- static void ping(Activity a){
-  if(!Providers.external()&&Providers.key().isEmpty()){Toast.makeText(a,I18n.t("Сначала добавь ключ API","Add an API key first"),Toast.LENGTH_SHORT).show();return;}
-  ModelCatalog.refresh(true);Toast.makeText(a,I18n.t("Проверяем ключ и модели без пробной генерации","Testing key & refreshing model list"),Toast.LENGTH_SHORT).show();
- }
+ }catch(Throwable t){note(a,theme,body,I18n.t("Не удалось открыть настройки: ","Could not load settings: ")+t.getClass().getSimpleName());}}
+ static void privacy(Activity a,Object theme,LinearLayout body){try{
+     heading(a,theme,body,I18n.t("Профиль","Profile"));LinearLayout profile=card(theme);body.addView(profile);
+     profile.addView(toggle(a,theme,I18n.t("Точное время «в сети»","Exact last active time"),"exact_active",true,"ic_clock"));
+     profile.addView(toggle(a,theme,I18n.t("Значки FraxTok","FraxTok badges"),"fraxtok_badges",true,"ic_star"));
+     TextView notesCount=value(a,String.valueOf(Notes.handles().size()));
+     profile.addView(row(theme,"ic_pencil",I18n.t("Заметки о людях","Notes about people"),notesCount,()->notes(a,theme,notesCount)));
+     note(a,theme,body,I18n.t("Заметка видна только тебе, рядом с @ником в профиле человека.","A note is shown only to you, next to the person's @handle."));
+     heading(a,theme,body,I18n.t("Чаты","Chats"));LinearLayout chats=card(theme);body.addView(chats);
+     TextView lockValue=value(a,ChatLock.enabled()?I18n.t("Включён","On"):I18n.t("Выключен","Off"));
+     chats.addView(row(theme,"ic_eye_closed",I18n.t("PIN на чаты","PIN for chats"),lockValue,()->chatPin(a,theme,lockValue)));
+     chats.addView(row(theme,"ic_startup_stats",I18n.t("Статистика переписки","Chat statistics"),null,()->chatStats(a)));
+     note(a,theme,body,I18n.t("Статистика считается из сообщений на этом телефоне и никуда не отправляется.","Statistics are computed from messages on this phone and never leave it."));
+     heading(a,theme,body,I18n.t("Лайки","Likes"));LinearLayout likes=card(theme);body.addView(likes);
+     likes.addView(toggle(a,theme,I18n.t("Спрашивать перед лайком","Ask before liking"),"like_guard",false,"ic_like"));
+     note(a,theme,body,I18n.t("Только для старых видео знакомых или когда листаешь чужой профиль. Лайки в рекомендациях без вопросов.","Only for old videos of people you know or while browsing someone's profile. Recommendations are liked without a question."));
+     heading(a,theme,body,I18n.t("Аналитика","Analytics"));LinearLayout experiments=card(theme);body.addView(experiments);
+     experiments.addView(toggle(a,theme,I18n.t("Блокировать аналитику TikTok","Block TikTok analytics"),"exp_block_analytics",false,"ic_viewers_off"));
+     note(a,theme,body,I18n.t("Мод не даёт TikTok отправлять журнал событий, замеры производительности и экранное время. Лента, чаты и видео работают как обычно.","Stops TikTok sending its event log, performance reports and screen time. Feed, chats and videos work as usual."));
+ }catch(Throwable t){note(a,theme,body,I18n.t("Не удалось открыть настройки: ","Could not load settings: ")+t.getClass().getSimpleName());}}
 }

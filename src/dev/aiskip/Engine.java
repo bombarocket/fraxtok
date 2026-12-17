@@ -30,7 +30,7 @@ final class Engine {
  static final ConcurrentHashMap<String,Task> jobs=new ConcurrentHashMap<>();
  static final ConcurrentHashMap<String,Long> retryAfter=new ConcurrentHashMap<>();static final ConcurrentHashMap<String,Integer> failures=new ConcurrentHashMap<>();static final Set<String> forceRetry=Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
  static void failed(String id){int count=failures.getOrDefault(id,0)+1;failures.put(id,count);retryAfter.put(id,count>=2?Long.MAX_VALUE:SystemClock.elapsedRealtime()+60000);}
- static boolean prefetchReady(){if(OfflineSpeech.selected())return false;if(!TrafficPlan.prefetchReady(Bridge.prefs.getBoolean("save_traffic",true),SystemClock.elapsedRealtime(),focusedAt))return false;if(!Bridge.prefs.getBoolean("save_requests",true))return true;Result current=results.get(focusedId);if(Providers.external()||current==null)return false;return SpeedPlan.prefetch(Bridge.prefs.getBoolean("fast_analysis",true),completed.contains(focusedId),true,current.model,Budget.remaining(current.model),Bridge.prefs.getLong("model_pause_"+current.model,0)>System.currentTimeMillis());}
+ static boolean prefetchReady(){if(OfflineSpeech.selected()||Power.saving())return false;if(!TrafficPlan.prefetchReady(Bridge.prefs.getBoolean("save_traffic",true),SystemClock.elapsedRealtime(),focusedAt))return false;if(!Bridge.prefs.getBoolean("save_requests",true))return true;Result current=results.get(focusedId);if(Providers.external()||current==null)return false;return SpeedPlan.prefetch(Bridge.prefs.getBoolean("fast_analysis",true),completed.contains(focusedId),true,current.model,Budget.remaining(current.model),Bridge.prefs.getLong("model_pause_"+current.model,0)>System.currentTimeMillis());}
  static final ThreadPoolExecutor workers=new ThreadPoolExecutor(2,2,30,TimeUnit.SECONDS,new LinkedBlockingDeque<Runnable>(8),r->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);r.run();},"AI-ad-scan");t.setDaemon(true);return t;});
  static final ThreadPoolExecutor cancellations=new ThreadPoolExecutor(1,1,30,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(8),r->{Thread t=new Thread(r,"AI-cancel-transfer");t.setDaemon(true);return t;},new ThreadPoolExecutor.DiscardPolicy());
  static volatile String focusedId="";static volatile long playbackPosition,focusedAt;static boolean wifiMode,prefetchMode;
@@ -132,7 +132,8 @@ final class Engine {
      if(bypass)savedLocal.delete();
      if(savedLocal.isFile())try{JSONObject saved=new JSONObject(read(new FileInputStream(savedLocal),64*1024));if(saved.optBoolean("complete",false)&&System.currentTimeMillis()-saved.optLong("time")<7L*86400000){localMarks=saved.getJSONObject("analysis").getJSONArray("segments");scanned=true;}}catch(Exception ignored){}
      try{
-      if(!scanned){media=CacheMedia.copy(video.cacheKeys,video.duration,80L*1024*1024);
+      if(!scanned&&Power.saving())Bridge.status=Power.status();
+      if(!scanned&&!Power.saving()){media=CacheMedia.copy(video.cacheKeys,video.duration,80L*1024*1024);
        if(media!=null){Bridge.status=I18n.t("Локально читаем рекламные баннеры","Scanning ad banners locally");LocalVisual.Stats stats=new LocalVisual.Stats();
         SkipPolicy.Segment[] local=LocalVisual.scan(Bridge.context,media,video.duration,Bridge.prefs.getBoolean("local_auto",true),new LocalVisual.Control(){public boolean active(){return version==epoch&&Bridge.enabled()&&wantedIds.contains(id);}public void found(SkipPolicy.Segment[] segments){if(active()){results.put(id,new Result(segments,I18n.t("Локально: баннер","Local: banner")));Timeline.invalidateAll();try{write(savedLocal,new JSONObject().put("time",System.currentTimeMillis()).put("complete",false).put("analysis",localJson(segments)).toString());}catch(Exception ignored){}}}},stats);
         localMarks=localJson(local).getJSONArray("segments");scanned=true;write(savedLocal,new JSONObject().put("time",System.currentTimeMillis()).put("complete",true).put("analysis",new JSONObject().put("segments",localMarks)).toString());
@@ -188,6 +189,7 @@ final class Engine {
   File cache=cache(id,"speech-ru-v31"+(scanBanners?":banners-"+autoLocal:""),false);JSONObject saved=recent(cache);
   final SkipPolicy.Segment[] known=offlineKnown(video);if(known.length>0){results.put(id,new Result(known,I18n.t("Без API: готовый кеш","Offline: cached marks")));Timeline.invalidateAll();}
   if(saved!=null){results.put(id,new Result(combineLocal(OfflineSpeech.read(saved.getJSONObject("analysis"),video.duration),known),I18n.t("Без API: речь","Offline: speech")));completed.add(id);Timeline.invalidateAll();return;}
+  if(Power.saving()){Bridge.status=Power.status();retryAfter.put(id,SystemClock.elapsedRealtime()+60000);return;}
   File media=null,visualOnly=null;MediaCache.Lease lease=null,visualLease=null;File extraVisual=null;
   try{
    OfflineSpeech.active();

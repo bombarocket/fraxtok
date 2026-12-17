@@ -24,7 +24,21 @@ final class Stats {
 
  static boolean due(String lastDay,long now,boolean enabled){return enabled&&!today(now).equals(lastDay);}
 
+ /** Crash counter: after an abnormal exit the mod downloads stats/crash-<kind>.txt once. GitHub counts the download;
+  * nothing else is sent (plain GET, no ID, no query). Always on: it is how crashes are noticed. At most 5 a day. */
+ static void crashPing(){
+  if(Bridge.prefs==null)return;String kind=Bridge.prefs.getString("crash_ping","");if(kind.isEmpty())return;
+  String day=today(System.currentTimeMillis());int n=day.equals(Bridge.prefs.getString("crash_ping_day",""))?Bridge.prefs.getInt("crash_ping_n",0):0;
+  if(n>=5){Bridge.prefs.edit().remove("crash_ping").apply();return;}
+  Thread t=new Thread(()->{HttpURLConnection c=null;try{
+   c=(HttpURLConnection)new URL("https://github.com/bombarocket/fraxtok/releases/download/stats/crash-"+kind+".txt").openConnection();
+   c.setInstanceFollowRedirects(true);c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setUseCaches(false);
+   if(c.getResponseCode()==200){c.getInputStream().close();Bridge.prefs.edit().remove("crash_ping").putString("crash_ping_day",day).putInt("crash_ping_n",n+1).apply();}
+  }catch(Throwable ignored){}finally{if(c!=null)c.disconnect();}},"fraxtok-crash-ping");t.setDaemon(true);t.start();
+ }
+
  static void maybePing(){
+  crashPing();CrashReport.sendPending();
   if(Bridge.prefs==null||running)return;
   long now=System.currentTimeMillis();
   if(!due(Bridge.prefs.getString("stats_day",""),now,Bridge.prefs.getBoolean("anon_stats",true)))return;
