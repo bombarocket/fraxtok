@@ -10,8 +10,8 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=36;
- static final String MOD_VERSION="v36";
+ static final int MOD_BUILD=37;
+ static final String MOD_VERSION="v37";
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
  static volatile boolean checking;
  static volatile Info pending;
@@ -115,8 +115,7 @@ final class Updater {
     .setCancelable(!info.required)
     .setPositiveButton(I18n.t("Скачать","Download"),(d,w)->{
      pending=info.required?info:null;
-     try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(info.apkUrl)));}
-     catch(Throwable ignored){toast(I18n.t("Не удалось открыть ссылку","Could not open link"));}
+     download(a,info);
     });
    if(!info.required)b.setNegativeButton(I18n.t("Позже","Later"),(d,w)->{pending=null;Bridge.prefs.edit().putInt("dismissed_update_build",info.build).apply();});
    AlertDialog dialog=b.create();
@@ -130,6 +129,37 @@ final class Updater {
   }
  }
 
+
+ /** Downloads the APK with the system download manager: the browser could hang on "downloading" after a 400 MB file finished. */
+ static void download(Activity a,Info info){
+  try{
+   final DownloadManager dm=(DownloadManager)a.getSystemService(Context.DOWNLOAD_SERVICE);if(dm==null)throw new IllegalStateException();
+   long old=Bridge.prefs.getLong("update_download_id",-1);
+   if(old>=0&&Bridge.prefs.getInt("update_download_build",0)==info.build){int st=status(dm,old);if(st==DownloadManager.STATUS_RUNNING||st==DownloadManager.STATUS_PENDING||st==DownloadManager.STATUS_PAUSED){toast(I18n.t("Обновление уже скачивается, прогресс в шторке уведомлений","The update is already downloading, see notifications"));return;}if(st==DownloadManager.STATUS_SUCCESSFUL){try{dm.openDownloadedFile(old).close();openDownloads(a);return;}catch(Throwable gone){dm.remove(old);}}}
+   DownloadManager.Request r=new DownloadManager.Request(Uri.parse(info.apkUrl))
+    .setTitle(Brand.NAME+" "+info.version).setDescription(I18n.t("Обновление мода. Нажми, когда скачается, чтобы установить","Mod update. Tap when done to install"))
+    .setMimeType("application/vnd.android.package-archive")
+    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,Brand.NAME+"-"+info.version+".apk");
+   final long id=dm.enqueue(r);Bridge.prefs.edit().putLong("update_download_id",id).putInt("update_download_build",info.build).apply();
+   final Context app=a.getApplicationContext();
+   BroadcastReceiver done=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){
+    if(i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID,-1)!=id)return;try{app.unregisterReceiver(this);}catch(Throwable ignored){}
+    if(status(dm,id)==DownloadManager.STATUS_SUCCESSFUL){toast(I18n.t("Обновление скачано. Нажми на файл "+Brand.NAME+"-"+info.version+".apk, чтобы установить","Update downloaded. Tap "+Brand.NAME+"-"+info.version+".apk to install"));Activity now=Bridge.activity.get();openDownloads(now!=null?now:app);}
+    else toast(I18n.t("Не удалось скачать обновление, попробуй ещё раз","Update download failed, try again"));
+   }};
+   IntentFilter f=new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+   if(android.os.Build.VERSION.SDK_INT>=33)app.registerReceiver(done,f,2/*RECEIVER_EXPORTED*/);else app.registerReceiver(done,f);
+   toast(I18n.t("Скачивание началось, прогресс в шторке уведомлений","Download started, see notifications"));
+  }catch(Throwable t){
+   android.util.Log.w("AISkipUpdater","Download manager: "+t.getClass().getSimpleName());
+   try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(info.apkUrl)));}catch(Throwable ignored){toast(I18n.t("Не удалось открыть ссылку","Could not open link"));}
+  }
+ }
+
+ private static int status(DownloadManager dm,long id){try(android.database.Cursor c=dm.query(new DownloadManager.Query().setFilterById(id))){return c!=null&&c.moveToFirst()?c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)):-1;}catch(Throwable t){return -1;}}
+
+ private static void openDownloads(Context c){try{c.startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Throwable ignored){}}
  private static void toast(String text){
   Bridge.MAIN.post(()->{Activity a=Bridge.activity.get();if(a!=null&&!a.isFinishing())Toast.makeText(a,text,Toast.LENGTH_SHORT).show();});
  }
