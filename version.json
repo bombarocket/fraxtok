@@ -1,8 +1,8 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v36/FraxTok-47.9.3.apk",
-  "sha256": "2B4157EDC8238DC8B3775CE5C11E68AF3580A158F489DC1988D6107F845A934A",
-  "build": 36,
-  "minBuild": 36,
-  "version": "v36",
-  "notes": "TikTok больше не закрывается при сворачивании, исправлен вылет на Android 11, экспорт переписки находит чат. С этой версии обновления могут быть обязательными. / No more closing when minimized, Android 11 crash fix, chat export fix."
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v37/FraxTok-47.9.3.apk",
+  "sha256": "D6362AEA29B86E039C42499FA216E543B35D5D4B47E625D25CDC6739D962F34B",
+  "build": 37,
+  "minBuild": 37,
+  "version": "v37",
+  "notes": "Обновление скачивается без браузера: прогресс в шторке, потом нажми на файл в «Скачанных». Если браузер зависнет на загрузке, открой «Файлы» → «Скачанные» и нажми на APK. / Updates download without the browser."
 }
