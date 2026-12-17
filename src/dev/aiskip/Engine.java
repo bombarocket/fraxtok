@@ -58,7 +58,7 @@ final class Engine {
     if(media==null||!hasVideoTrack(media)){android.util.Log.i("AISkipLocal","Parallel local: no media "+id);return;}
     long began=SystemClock.elapsedRealtime();
     SkipPolicy.Segment[] marks=LocalVisual.scan(Bridge.context,media,video.duration,Bridge.prefs.getBoolean("local_auto",true),new LocalVisual.Control(){
-     public boolean active(){return task.version==epoch&&Bridge.enabled()&&wantedIds.contains(id);}
+     public boolean active(){return task.version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}
      public void found(SkipPolicy.Segment[] segments){if(active()){localFound.put(id,segments);Timeline.invalidateAll();if(id.equals(focusedId))Bridge.status=I18n.t("Локально найдено вставок: "+segments.length,"Local ad segments found: "+segments.length);}}
     },new LocalVisual.Stats());
     localFound.put(id,marks);Timeline.invalidateAll();
@@ -77,7 +77,7 @@ final class Engine {
  static void untrack(HttpURLConnection connection){Task task=running.get();if(task!=null)task.connections.remove(connection);}
  static synchronized void enqueue(Video video){if(retryAfter.getOrDefault(video.id,0L)>SystemClock.elapsedRealtime())return;Task task=new Task(video,epoch);if(jobs.putIfAbsent(video.id,task)!=null)return;pending.add(video.id);try{workers.execute(task);}catch(RejectedExecutionException e){if(jobs.remove(video.id,task))pending.remove(video.id);}}
  static void prioritize(String id){for(Runnable item:workers.getQueue())if(item instanceof Task&&((Task)item).id.equals(id)&&workers.remove(item)){((LinkedBlockingDeque<Runnable>)workers.getQueue()).offerFirst(item);break;}}
- static synchronized void finished(Task task){if(jobs.remove(task.id,task))pending.remove(task.id);if((task.cancelled||task.warmupDone&&task.id.equals(focusedId))&&task.version==epoch&&Bridge.enabled()&&wantedIds.contains(task.id)&&!completed.contains(task.id))enqueue(task.video);}
+ static synchronized void finished(Task task){if(jobs.remove(task.id,task))pending.remove(task.id);if((task.cancelled||task.warmupDone&&task.id.equals(focusedId))&&task.version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(task.id)&&!completed.contains(task.id))enqueue(task.video);}
  static synchronized void focus(Object aweme,List<?> feed){
   if(!Bridge.enabled())return;
   try{
@@ -135,7 +135,7 @@ final class Engine {
       if(!scanned&&Power.saving())Bridge.status=Power.status();
       if(!scanned&&!Power.saving()){media=CacheMedia.copy(video.cacheKeys,video.duration,80L*1024*1024);
        if(media!=null){Bridge.status=I18n.t("Локально читаем рекламные баннеры","Scanning ad banners locally");LocalVisual.Stats stats=new LocalVisual.Stats();
-        SkipPolicy.Segment[] local=LocalVisual.scan(Bridge.context,media,video.duration,Bridge.prefs.getBoolean("local_auto",true),new LocalVisual.Control(){public boolean active(){return version==epoch&&Bridge.enabled()&&wantedIds.contains(id);}public void found(SkipPolicy.Segment[] segments){if(active()){results.put(id,new Result(segments,I18n.t("Локально: баннер","Local: banner")));Timeline.invalidateAll();try{write(savedLocal,new JSONObject().put("time",System.currentTimeMillis()).put("complete",false).put("analysis",localJson(segments)).toString());}catch(Exception ignored){}}}},stats);
+        SkipPolicy.Segment[] local=LocalVisual.scan(Bridge.context,media,video.duration,Bridge.prefs.getBoolean("local_auto",true),new LocalVisual.Control(){public boolean active(){return version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}public void found(SkipPolicy.Segment[] segments){if(active()){results.put(id,new Result(segments,I18n.t("Локально: баннер","Local: banner")));Timeline.invalidateAll();try{write(savedLocal,new JSONObject().put("time",System.currentTimeMillis()).put("complete",false).put("analysis",localJson(segments)).toString());}catch(Exception ignored){}}}},stats);
         localMarks=localJson(local).getJSONArray("segments");scanned=true;write(savedLocal,new JSONObject().put("time",System.currentTimeMillis()).put("complete",true).put("analysis",new JSONObject().put("segments",localMarks)).toString());
        }
       }
@@ -213,7 +213,7 @@ final class Engine {
      File bannerSrc=visualLease!=null?visualLease.file:visualOnly;
      if(scanBanners&&bannerSrc!=null){
       SkipPolicy.Segment[] banners=LocalVisual.scan(Bridge.context,bannerSrc,video.duration,autoLocal,new LocalVisual.Control(){
-       public boolean active(){return !task.cancelled&&task.version==epoch&&Bridge.enabled()&&wantedIds.contains(id);}
+       public boolean active(){return !task.cancelled&&task.version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}
        public void found(SkipPolicy.Segment[] b){if(active()){results.put(id,new Result(combineLocal(b,known),I18n.t("Без API: баннер из кеша","Offline: cached banners")));Timeline.invalidateAll();}}
       },new LocalVisual.Stats());
       SkipPolicy.Segment[] combined=combineLocal(banners,known);
@@ -242,7 +242,7 @@ final class Engine {
       android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
       try{
        SkipPolicy.Segment[] scanned=LocalVisual.scan(Bridge.context,vSrc,video.duration,autoLocal,new LocalVisual.Control(){
-        public boolean active(){return !task.cancelled&&task.version==epoch&&Bridge.enabled()&&wantedIds.contains(id);}
+        public boolean active(){return !task.cancelled&&task.version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}
         public void found(SkipPolicy.Segment[] banners){if(active()){synchronized(sync){liveBanners[0]=banners;results.put(id,new Result(combineLocal(combineLocal(liveSpeech[0],liveBanners[0]),known),I18n.t("Без API: баннер и речь","Offline: banner & speech")));}Timeline.invalidateAll();}}
        },new LocalVisual.Stats());
        synchronized(sync){liveBanners[0]=scanned;}
@@ -322,6 +322,7 @@ final class Engine {
     double candDur=candidate.optDouble("end",0)-candidate.optDouble("start",0);
     boolean directNative=total>180&&!(Providers.external()||CompactInput.enabled())&&candidate.optDouble("confidence",0)>=.93&&candidate.optBoolean("boundary_clear",false)&&candDur>=1.5&&candDur<=22&&(commercial(candidate)||"banner_overlay".equals(candidate.optString("presentation"))&&OfferProof.bannerEvidence((candidate.optString("commercial_evidence")+" "+candidate.optString("evidence_start")+" "+candidate.optString("evidence_end")).trim()));
     if(directNative){chunkConfirmed.put(new JSONObject(candidate.toString()).put("_verified",true));continue;}
+    if(video.id.equals(focusedId)&&pass<plan.size()-1&&candidate.optDouble("end",0)+1<playbackPosition/1000.0){fullyChecked=false;android.util.Log.i("AISkip","Deferred check behind playback "+(int)candidate.optDouble("start",0)+"s");continue;}
     File checkedCache=verificationCache(video,candidate,scope);JSONObject checked=recent(checkedCache);if(checked!=null){JSONArray ready=checked.getJSONArray("segments");for(int j=0;j<ready.length();j++)chunkConfirmed.put(ready.getJSONObject(j));}else pendingChecks.add(candidate);
    }
    if(sensitive())publishPending(video,combined,chunkConfirmed,pendingChecks,0,model,version);

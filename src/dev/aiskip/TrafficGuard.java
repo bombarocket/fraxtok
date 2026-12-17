@@ -32,7 +32,7 @@ final class TrafficGuard {
  static final class Cancelled extends IOException {}
  static void check()throws Budget.LimitException,Cancelled{
   Engine.Task task=Engine.running.get();
-  if(task!=null&&(task.cancelled||task.version!=Engine.epoch||!Bridge.enabled()||!Engine.wantedIds.contains(task.id)))throw new Cancelled();
+  if(task!=null&&(task.cancelled||task.version!=Engine.epoch||!Bridge.enabled()||Bridge.inBackground()||!Engine.wantedIds.contains(task.id)))throw new Cancelled();
   refreshNetwork();
   if(task!=null&&!unmeteredWifi&&!Engine.focusedId.isEmpty()&&!task.id.equals(Engine.focusedId))throw new Cancelled();
   if(!connected)throw new Budget.LimitException(OfflineSpeech.selected()?I18n.t("Нет сети для загрузки звука; готовый кеш проверяется без сети","Offline: no network to fetch audio; cached ads still work"):I18n.t("Нет сети для облачного анализа","No internet connection for cloud analysis"),true);

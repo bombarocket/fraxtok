@@ -56,7 +56,7 @@ final class ChatExport {
     try{
      Class<?> k=f.thisObject.getClass();String n=k.getName();
      if(k.getSimpleName().equals("SingleDetailFragment")){String c=convOf(f.thisObject);if(c!=null)lastConv=c;android.util.Log.i("AISkip","Export page "+n+" conv="+(c!=null)+" last="+(lastConv!=null));View root=(View)k.getMethod("getView").invoke(f.thisObject);if(root==null)return;root.postDelayed(()->addRow(root),400);}
-     else if(n.endsWith("BaseChatRootFragment")||n.contains(".chat.")){String c=convOf(f.thisObject);if(c!=null)lastConv=c;}
+     else if(n.contains(".chat.")&&n.endsWith("Fragment")){String c=convOf(f.thisObject);if(c!=null){lastConv=c;android.util.Log.i("AISkip","Export chat seen "+k.getSimpleName());}}
     }catch(Throwable t){android.util.Log.w("AISkip","Export hook: "+t.getClass().getSimpleName());}
    }});
    installed=true;android.util.Log.i("AISkip","Chat export installed");
@@ -64,10 +64,24 @@ final class ChatExport {
  }
 
  static String convOf(Object fragment){
-  try{Bundle b=(Bundle)fragment.getClass().getMethod("getArguments").invoke(fragment);if(b==null)return null;
+  try{Bundle b=(Bundle)fragment.getClass().getMethod("getArguments").invoke(fragment);if(b!=null)
    for(String k:b.keySet()){Object v=b.get(k);if(v==null)continue;Matcher m=CONV.matcher(String.valueOf(v));if(m.find())return m.group();
     if(v instanceof Bundle)for(String k2:((Bundle)v).keySet()){Matcher m2=CONV.matcher(String.valueOf(((Bundle)v).get(k2)));if(m2.find())return m2.group();}}
   }catch(Throwable ignored){}
+  return fields(fragment,2);
+ }
+
+ /** Looks for a conversation id in String fields of the object and, one level down, of the objects it holds. */
+ static String fields(Object o,int depth){
+  if(o==null||depth<=0)return null;
+  for(Class<?> k=o.getClass();k!=null&&k!=Object.class&&!k.getName().startsWith("android.")&&!k.getName().startsWith("androidx.");k=k.getSuperclass())
+   for(java.lang.reflect.Field f:k.getDeclaredFields()){
+    if(java.lang.reflect.Modifier.isStatic(f.getModifiers())||f.getType().isPrimitive())continue;
+    try{f.setAccessible(true);Object v=f.get(o);if(v==null)continue;
+     if(v instanceof String){Matcher m=CONV.matcher((String)v);if(m.matches())return m.group();}
+     else if(depth>1&&!(v instanceof View)&&!(v instanceof android.content.Context)&&!v.getClass().isArray()&&!(v instanceof java.util.Collection)&&!(v instanceof Map)){String r=fields(v,depth-1);if(r!=null)return r;}
+    }catch(Throwable ignored){}
+   }
   return null;
  }
 
@@ -157,32 +171,49 @@ final class ChatExport {
 
  private static void start(View v,String nick){
   Toast.makeText(v.getContext(),I18n.t("Сохраняю переписку…","Saving chat…"),Toast.LENGTH_SHORT).show();
-  new Thread(()->{String res;try{String conv=findConv(nick);if(conv==null)conv=lastConv;res=conv==null?null:export(conv);}catch(Throwable t){android.util.Log.w("AISkip","Export: "+t.getClass().getSimpleName());res=null;}
-   final String done=res;Bridge.MAIN.post(()->Toast.makeText(v.getContext(),done==null?I18n.t("Не получилось сохранить","Export failed"):I18n.t("Сохранено: ","Saved: ")+done,Toast.LENGTH_LONG).show());
+  new Thread(()->{String res;
+   try{String conv=findConv(nick);if(conv==null)conv=lastConv;
+    if(conv==null)res=I18n.t("Не нашёл этот чат на телефоне. Открой переписку, пролистай её и попробуй снова","Chat not found on this phone. Open it, scroll it and try again");
+    else{String saved=export(conv);res=saved==null?I18n.t("В этом чате нет сообщений на телефоне","No messages of this chat on the phone"):I18n.t("Сохранено: ","Saved: ")+saved;}
+   }catch(Throwable t){android.util.Log.w("AISkip","Export: "+t);res=I18n.t("Не получилось сохранить: ","Export failed: ")+t.getClass().getSimpleName();}
+   final String done=res;Bridge.MAIN.post(()->Toast.makeText(v.getContext(),done,Toast.LENGTH_LONG).show());
   },"fraxtok-export").start();
  }
 
  /** Finds the one-to-one conversation with the person whose nick or @handle is shown on the page. */
  static String findConv(String nick){
   if(nick==null)return null;
-  File dir=Bridge.context.getDatabasePath("x").getParentFile();String me=null;
-  for(String f:dir.list())if(f.endsWith("_im.db")){me=f.substring(0,f.length()-6);break;}
-  if(me==null)return null;
-  String h=nick.startsWith("@")?nick.substring(1):nick;long uid=0;
-  File contacts=new File(dir,"db_im_contact-"+me);
-  if(contacts.exists())try(SQLiteDatabase c=SQLiteDatabase.openDatabase(contacts.getPath(),null,SQLiteDatabase.OPEN_READONLY);Cursor q=c.rawQuery("select UID from IM_USER_BASE_INFO where NICK_NAME=? or UNIQUE_ID=? limit 1",new String[]{nick,h})){if(q.moveToNext())uid=q.getLong(0);}
-  if(uid==0)return null;
-  try(SQLiteDatabase db=SQLiteDatabase.openDatabase(new File(dir,me+"_im.db").getPath(),null,SQLiteDatabase.OPEN_READONLY);
-      Cursor q=db.rawQuery("select conversation_id from msg where conversation_type=1 and (conversation_id like ? or conversation_id like ?) group by conversation_id order by count(*) desc limit 1",new String[]{"%:"+uid,"%:"+uid+":%"})){
-   if(q.moveToNext())return q.getString(0);}
+  String n=nick.trim(),h=n.startsWith("@")?n.substring(1):n;
+  File dir=Bridge.context.getDatabasePath("x").getParentFile();
+  // Every account logged in on this phone has its own pair of databases: try them all.
+  for(String me:accounts()){
+   long uid=0;File contacts=new File(dir,"db_im_contact-"+me);
+   if(contacts.exists())try(SQLiteDatabase c=SQLiteDatabase.openDatabase(contacts.getPath(),null,SQLiteDatabase.OPEN_READONLY);
+       Cursor q=c.rawQuery("select UID from IM_USER_BASE_INFO where trim(NICK_NAME)=? collate nocase or UNIQUE_ID=? collate nocase limit 1",new String[]{n,h})){if(q.moveToNext())uid=q.getLong(0);}
+   if(uid==0)continue;
+   try(SQLiteDatabase db=SQLiteDatabase.openDatabase(new File(dir,me+"_im.db").getPath(),null,SQLiteDatabase.OPEN_READONLY);
+       Cursor q=db.rawQuery("select conversation_id from msg where conversation_type=1 and (conversation_id like ? or conversation_id like ?) group by conversation_id order by count(*) desc limit 1",new String[]{"%:"+uid,"%:"+uid+":%"})){
+    if(q.moveToNext())return q.getString(0);}
+  }
   return null;
+ }
+
+ /** uids of the accounts whose chat databases are on this phone, most recently used first. */
+ static List<String> accounts(){
+  File dir=Bridge.context.getDatabasePath("x").getParentFile();List<File> dbs=new ArrayList<>();
+  String[] names=dir.list();if(names!=null)for(String f:names)if(f.endsWith("_im.db")&&f.substring(0,f.length()-6).matches("\\d+"))dbs.add(new File(dir,f));
+  java.util.Collections.sort(dbs,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
+  List<String> out=new ArrayList<>();for(File f:dbs)out.add(f.getName().substring(0,f.getName().length()-6));
+  return out;
  }
 
  /** Writes HTML and JSON, returns the folder shown to the user. */
  static String export(String conv)throws Exception{
   File dir=Bridge.context.getDatabasePath("x").getParentFile();String me=null;
-  for(String f:dir.list())if(f.endsWith("_im.db")){me=f.substring(0,f.length()-6);break;}
-  if(me==null)return null;long myUid=Long.parseLong(me);
+  // The account whose uid is part of the conversation id ("0:1:A:B") owns this chat.
+  for(String a:accounts())if((":"+conv+":").contains(":"+a+":")){me=a;break;}
+  if(me==null){List<String> all=accounts();if(all.isEmpty())return null;me=all.get(0);}
+  long myUid=Long.parseLong(me);
   Map<Long,String> names=new HashMap<>();
   File contacts=new File(dir,"db_im_contact-"+me);
   if(contacts.exists())try(SQLiteDatabase c=SQLiteDatabase.openDatabase(contacts.getPath(),null,SQLiteDatabase.OPEN_READONLY);Cursor q=c.rawQuery("select UID,UNIQUE_ID,NICK_NAME from IM_USER_BASE_INFO",null)){
@@ -192,6 +223,7 @@ final class ChatExport {
       Cursor q=db.rawQuery("select sender,created_time,type,content from msg where conversation_id=? and deleted=0 order by created_time",new String[]{conv})){
    while(q.moveToNext())msgs.add(new Msg(q.getLong(0),q.getLong(1),label(q.getInt(2),q.getString(3))));
   }
+  if(msgs.isEmpty())return null;
   long other=0;for(String s:conv.split(":"))try{long u=Long.parseLong(s);if(u>1000&&u!=myUid)other=u;}catch(Exception ignored){}
   String partner=names.containsKey(other)?names.get(other):String.valueOf(other);
   String me2=names.containsKey(myUid)?names.get(myUid):I18n.t("Я","Me");

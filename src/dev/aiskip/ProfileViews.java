@@ -115,7 +115,7 @@ final class ProfileViews {
    android.content.Intent open=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
    android.app.PendingIntent tap=open==null?null:android.app.PendingIntent.getActivity(c,0,open,android.app.PendingIntent.FLAG_IMMUTABLE|android.app.PendingIntent.FLAG_UPDATE_CURRENT);
    android.app.Notification.Builder b=android.os.Build.VERSION.SDK_INT>=26?new android.app.Notification.Builder(c,channel):new android.app.Notification.Builder(c);
-   b.setSmallIcon(c.getApplicationInfo().icon).setContentTitle(who).setContentText(guestText(visits)).setAutoCancel(true);if(tap!=null)b.setContentIntent(tap);
+   b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(who).setContentText(guestText(visits)).setAutoCancel(true);if(tap!=null)b.setContentIntent(tap);
    nm.notify(TAG,uid.hashCode(),b.build());
   }catch(Throwable t){android.util.Log.w("AISkip","Guest notification: "+t.getClass().getSimpleName());}
  }

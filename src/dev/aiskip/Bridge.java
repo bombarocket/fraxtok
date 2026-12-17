@@ -26,10 +26,10 @@ public final class Bridge {
   lifecycleRegistered=true;
   app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
    public void onActivityCreated(Activity a,Bundle b){if(activity.get()==null)activity=new WeakReference<>(a);}
-   public void onActivityStarted(Activity a){if(activity.get()==null)activity=new WeakReference<>(a);}
-   public void onActivityResumed(Activity a){activity=new WeakReference<>(a);MAIN.post(()->{ModUi.attach(a);Updater.onResume(a);});}
+   public void onActivityStarted(Activity a){started++;backgroundSince=0;if(activity.get()==null)activity=new WeakReference<>(a);}
+   public void onActivityResumed(Activity a){backgroundSince=0;activity=new WeakReference<>(a);MAIN.post(()->{ModUi.attach(a);Updater.onResume(a);});}
    public void onActivityPaused(Activity a){if(activity.get()==a){activity=new WeakReference<>(null);hideChip();}}
-   public void onActivityStopped(Activity a){} public void onActivitySaveInstanceState(Activity a,Bundle b){} public void onActivityDestroyed(Activity a){}
+   public void onActivityStopped(Activity a){if(--started<=0){started=0;backgroundSince=System.currentTimeMillis();}} public void onActivitySaveInstanceState(Activity a,Bundle b){} public void onActivityDestroyed(Activity a){}
   });
  }
  static Activity recoverActivity(){
@@ -98,6 +98,9 @@ public final class Bridge {
  }
  static void timed(String n,Runnable r){long t=android.os.SystemClock.uptimeMillis();try{r.run();}catch(Throwable e){android.util.Log.w("AISkip","init "+n+" failed");}android.util.Log.i("AISkip","init "+n+" "+(android.os.SystemClock.uptimeMillis()-t)+"ms");}
  static boolean enabled(){return prefs!=null&&prefs.getBoolean("enabled",true)&&(OfflineSpeech.selected()||prefs.getBoolean("local_visual",true)||!Providers.key().isEmpty());}
+ static volatile int started;static volatile long backgroundSince;
+ /** TikTok is hidden (app switcher or home) for over 3 s: stop analysis so the system does not kill it for CPU use in background. */
+ static boolean inBackground(){long b=backgroundSince;return b>0&&activity.get()==null&&System.currentTimeMillis()-b>3000;}
  static void reportFailure(String id,String message){
   prefs.edit().putString("last_error",message).putLong("last_error_time",System.currentTimeMillis()).apply();
   if(!id.equals(currentId))return;status=message;
