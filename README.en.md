@@ -6,9 +6,9 @@ FraxTok is a TikTok 47.9.3 build based on the TikTok You 5.2 mod, with the `dev.
 
 Regular ad blockers can't see these: they are part of the video, not TikTok ads.
 
-| Seek bar markers | Settings |
-| :---: | :---: |
-| <img src="assets/timeline-skip.png" width="300" alt="Green ad markers on the seek bar"> | <img src="assets/mod-settings.png" width="380" alt="Mod settings"> |
+## What is different
+
+Other TikTok mods only remove TikTok's own ad posts from the feed. FraxTok keeps that (from the base mod) and also finds ads inside regular videos and skips them. The mod is free, with no paid features.
 
 ## What it detects
 
@@ -40,8 +40,20 @@ Detected ads are skipped automatically by default; tap "Undo" if a skip was wron
 
 ## Other
 
-- The profile viewers list shows how many times each person visited. TikTok only reports the latest visit, so visits are counted on the phone starting with v34.
-- Streak auto-renewal sends messages one by one with pauses so TikTok does not block them as spam.
+In the mod settings, "Privacy & chats":
+
+- Exact "last active" time instead of "5 min ago" or "Today".
+- PIN for chats.
+- Private notes next to a person's @handle.
+- Chat export: chat menu → "Export chat", HTML and JSON in Download/FraxTok.
+- Chat statistics, computed on the phone.
+- Ask before liking an old video of someone you know.
+- Block TikTok analytics (event log, screen time).
+- Visit counter in "Profile views", counted since v34.
+- Skip statistics: ads skipped and time saved.
+- Battery saver: heavy analysis waits when the battery is low.
+- Streak renewal sends messages one by one with pauses.
+- Required updates: a too-old version asks to update; the APK downloads through the system downloader.
 
 ## Privacy
 
