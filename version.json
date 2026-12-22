@@ -1,9 +1,9 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v38/FraxTok-47.9.3.apk",
-  "sha256": "FBEBDF3C5F90A1BA85AD46AB8251BA7D2B9C5672256D36D30E748E8589DFD51C",
-  "build": 38,
-  "minBuild": 38,
-  "version": "v38",
-  "notes": "Реклама пропускается без ключа. На паузе можно сообщить о пропущенной рекламе, появились фильтры ленты и экспорт переписки. / Ads are skipped without an API key. Report missed ads on pause, new feed filters and chat export.",
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v39/FraxTok-47.9.3.apk",
+  "sha256": "C7EEC2A71A660164A081DD9722CC0024C5ACA456D50C6CAE723CF12F8781FEBD",
+  "build": 39,
+  "minBuild": 39,
+  "version": "v39",
+  "notes": "Починен экспорт переписки и вылет при запуске. Кнопка «Тут реклама?» больше не появляется в сообщениях. / Fixed chat export and a launch crash. The ad report button no longer shows up in messages.",
   "supportUrl": "https://t.me/fraxtok"
 }
