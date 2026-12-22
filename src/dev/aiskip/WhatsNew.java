@@ -57,14 +57,12 @@ final class WhatsNew {
   title.setLetterSpacing(-.035f);title.setPadding(0,dp(10),0,0);
   if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   intro.addView(title);header.addView(intro,FULL,AUTO);body.addView(header,FULL,AUTO);
-  item(body,0,AQUA,t("Фильтры ленты","Feed filters"),
-   t("Скрывай ролики по длине, автору или метке «Сгенерировано ИИ».","Hide videos by length, author or AI label."));
-  item(body,1,PINK,t("Автопропуск без ключа","No key required"),
-   t("Телефон сам ищет рекламу в речи и на баннерах. Если мод ошибся, сообщи об этом на паузе или после «Вернуть».","Finds spoken ads and banners on your device. Report mistakes on pause or after Undo."));
-  item(body,2,0xffb59aff,t("Экспорт чатов","Chat export"),
-   t("Сохрани последние 50, 100, 500 сообщений, укажи своё число или выбери весь чат.","Save the last 50, 100 or 500 messages, pick a number or save the entire chat."));
-  item(body,3,0xffffc378,t("Точные числа и даты","Full counts and dates"),
-   t("В разделе «Лента» включи счётчики без сокращений и время публикации.","Turn on full numbers and local publication times in Feed settings."));
+  item(body,2,0xffb59aff,t("Экспорт чатов починен","Chat export fixed"),
+   t("Раньше мод писал, что не нашёл чат. Если снова не сработает, в окне будет код ошибки: пришли скрин.","It used to say the chat was not found. If it fails again, the window shows an error code: send a screenshot."));
+  item(body,1,PINK,t("Запуск без вылета","Launch crash fixed"),
+   t("Убрали причину, из-за которой TikTok с модом мог закрыться сразу после открытия. Старт стал чуть быстрее.","Removed a cause of TikTok closing right after launch. Startup is slightly faster."));
+  item(body,3,0xffffc378,t("Кнопка «Тут реклама?»","“Is this an ad?” button"),
+   t("Появляется на паузе только поверх видео, в сообщениях больше не мешает.","Shows on pause over videos only, no longer in your inbox."));
   LinearLayout actions=column();actions.setPadding(dp(22),dp(14),dp(22),dp(21));
   Button ok=new Button(a);ok.setAllCaps(false);ok.setText(t("Понятно","Got it"));ok.setTextSize(16);
   ok.setTextColor(Color.WHITE);ok.setTypeface(Typeface.DEFAULT_BOLD);ok.setStateListAnimator(null);

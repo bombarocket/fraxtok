@@ -32,56 +32,76 @@ public final class ChatArchivePicker extends Fragment {
   run(a,t("Проверяю доступность чата…","Checking chat…"),()->ChatExport.local(nick,conv,n),local->{
    if(!row.isShown()||!row.isAttachedToWindow())return;
    if(local.chat!=null){
-    if(!ready(a))return;
-    String actual=target==null?null:ChatExport.convOf(target);
-    if(target!=null&&(!ChatExport.current(target)||(conv!=null&&actual!=null&&!conv.equals(actual)))){
-     message(a,t("Чат изменился. Начни экспорт заново.","The chat changed. Restart export."));return;
-    }
+    // The messages were read by the id of the chat this row belongs to, nothing on screen can change that.
     save(a,local.chat);
    }
-   else openScreen(a,row,nick,conv,target,n);
+   else openScreen(a,row,nick,target,n,local.reason);
   });
  }
 
- private static void openScreen(Activity details,View menuRow,String nick,String conv,Object target,int n){
-  String problem=t("Не удалось подтвердить открытый чат. Заново открой переписку и нажми экспорт.",
-    "Could not verify the current chat. Reopen the conversation and tap export again.");
-  if(!ChatExport.current(target)){message(details,problem);return;}
-  String original=ChatExport.convOf(target);
-  if(original!=null&&conv!=null&&!original.equals(conv)){message(details,problem);return;}
-  String expected=original!=null?original:conv;
-  try{details.onBackPressed();}catch(RuntimeException ex){message(details,problem);return;}
-  final long deadline=SystemClock.elapsedRealtime()+5000;
+ private static String problem(String why,String screen){
+  return t("Не получилось прочитать переписку. Пришли скрин этого окна автору.\nКод: ",
+    "Could not read the chat. Send a screenshot of this window to the author.\nCode: ")+why+" / "+screen;
+ }
+
+ /** Fallback: go back to the chat and read the messages on screen. The chat under the "..." page is the one it was
+  * opened from. When TikTok shows it in an unknown fragment, the window is searched for the chat's message list. */
+ private static void openScreen(Activity details,View menuRow,String nick,Object target,int n,String why){
+  try{details.onBackPressed();}catch(RuntimeException ex){message(details,problem(why,"back"));return;}
+  final long deadline=SystemClock.elapsedRealtime()+6000;
   Bridge.MAIN.postDelayed(new Runnable(){
+   String state="no-window";
    @Override public void run(){
+    Activity a=details;
     try{
-     Activity a=(Activity)target.getClass().getMethod("getActivity").invoke(target);
-     View root=(View)target.getClass().getMethod("getView").invoke(target);
+     Object chat=ChatExport.current(target)&&!ImDb.test("screen")?target:null;
+     Activity host=chat==null?null:(Activity)chat.getClass().getMethod("getActivity").invoke(chat);
+     a=alive(host)?host:alive(Bridge.activity.get())?Bridge.activity.get():details;
+     View root=chat==null?null:(View)chat.getClass().getMethod("getView").invoke(chat);
+     if(root==null||!root.isAttachedToWindow()||!root.isShown())root=alive(a)?messages(a.getWindow().getDecorView()):null;
      boolean menuGone=!menuRow.isAttachedToWindow()||!menuRow.isShown()||!menuRow.hasWindowFocus();
-     if(ChatExport.current(target)&&alive(a)&&a.hasWindowFocus()&&root!=null&&root.isAttachedToWindow()&&root.isShown()
-         &&menuGone&&root.hasWindowFocus()){
+     state=!alive(a)?"no-window":!a.hasWindowFocus()?"no-focus":!menuGone?"menu-open":root==null?"no-list":"ok";
+     if(state.equals("ok")){
       if(!ready(a))return;
-      String actual=ChatExport.convOf(target);
-      if(expected!=null&&actual!=null&&!expected.equals(actual)){message(a,problem);return;}
-      ChatScreen.Host host=new ChatScreen.Host(){
-       public boolean active(){
-        return ChatExport.current(target)&&!(ChatLock.enabled()&&ChatLock.locked(SystemClock.elapsedRealtime()));
-       }
-       public void saved(ChatFiles.Chat chat){
-        String after=ChatExport.convOf(target);
-        if(!active()||(actual!=null&&!actual.equals(after))){message(a,problem);return;}
-        save(a,chat);
-       }
-       public void stopped(String why){Toast.makeText(a,why,Toast.LENGTH_LONG).show();}
-      };
-      new ChatScreen(a,root,nick==null||nick.trim().isEmpty()?"chat":nick,host,n).start();
+      final Activity window=a;final View view=root;
+      new ChatScreen(a,root,nick==null||nick.trim().isEmpty()?"chat":nick,new ChatScreen.Host(){
+       public boolean active(){return view.isShown()&&!(ChatLock.enabled()&&ChatLock.locked(SystemClock.elapsedRealtime()));}
+       public void saved(ChatFiles.Chat chat){save(window,chat);}
+       public void stopped(String reason){Toast.makeText(window,reason+"\n"+why,Toast.LENGTH_LONG).show();}
+      },n).start();
       return;
      }
-     if(SystemClock.elapsedRealtime()<deadline&&ChatExport.current(target)){Bridge.MAIN.postDelayed(this,150);return;}
-    }catch(Exception ignored){}
-    Toast.makeText(details.getApplicationContext(),problem,Toast.LENGTH_LONG).show();
+    }catch(Exception e){state=e.getClass().getSimpleName();}
+    if(SystemClock.elapsedRealtime()<deadline){Bridge.MAIN.postDelayed(this,150);return;}
+    android.util.Log.w("AISkip","Chat export screen: "+state);
+    if(alive(a))message(a,problem(why,state));else Toast.makeText(details.getApplicationContext(),problem(why,state),Toast.LENGTH_LONG).show();
    }
   },500);
+ }
+
+ /** The visible block that holds a chat's messages. Resource ids are obfuscated, so the chat is recognised by TikTok's
+  * chat input (its class keeps the im.sdk.chat package); the message list is the big list next to it. */
+ private static View messages(View root){
+  View input=chatInput(root);
+  if(input==null)return null;
+  for(Object p=input.getParent();p instanceof ViewGroup;p=((ViewGroup)p).getParent()){
+   if(hasList((ViewGroup)p,root.getWidth(),root.getHeight()))return (View)p;
+   if(p==root)break;
+  }
+  return null;
+ }
+ private static View chatInput(View v){
+  if(v==null||!v.isShown())return null;
+  if(v instanceof EditText&&v.getWidth()>0&&v.getClass().getName().contains(".im.sdk.chat."))return v;
+  if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=g.getChildCount()-1;i>=0;i--){View f=chatInput(g.getChildAt(i));if(f!=null)return f;}}
+  return null;
+ }
+ private static boolean hasList(View v,int width,int height){
+  if(!(v instanceof ViewGroup)||!v.isShown())return false;
+  ViewGroup g=(ViewGroup)v;
+  if(ChatScreen.recycler(g)&&g.getWidth()>=width*.65&&g.getHeight()>=height*.25)return true;
+  for(int i=0;i<g.getChildCount();i++)if(hasList(g.getChildAt(i),width,height))return true;
+  return false;
  }
 
  private static void save(Activity a,ChatFiles.Chat chat){

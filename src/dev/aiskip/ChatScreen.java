@@ -160,7 +160,7 @@ final class ChatScreen implements Runnable {
   }
   for(int i=0;i<g.getChildCount();i++)findList(g.getChildAt(i),container,depth+1);
  }
- private static boolean recycler(ViewGroup v){
+ static boolean recycler(ViewGroup v){
   for(Class<?> k=v.getClass();k!=null;k=k.getSuperclass())
    if(k.getName().equals("androidx.recyclerview.widget.RecyclerView")||k.getSimpleName().endsWith("RecyclerView"))return true;
   return false;

@@ -81,6 +81,8 @@ public final class ChatArchiveTest {
   check("100".equals(ChatExport.owner(Arrays.asList("100"),"0:1:200:100")),"owner");
   check(ChatExport.owner(Arrays.asList("100","200"),"0:1:200:100")==null,"two accounts ambiguous");
   check(ChatExport.owner(Arrays.asList("100"),"0:1:300:400")==null,"unrelated account");
+  check(ChatExport.owners(Arrays.asList("200","100"),"0:1:200:100").equals(Arrays.asList("200","100")),"chat between two accounts of one phone");
+  check(ChatExport.owners(Arrays.asList("100"),"0:1:300:400").isEmpty()&&ChatExport.owners(Arrays.asList("100"),"0:2:100:300").isEmpty(),"owners of other chats");
   check(ChatExport.owner(Arrays.asList("100"),null)==null,"no previous chat");
   check(ChatExport.owner(Arrays.asList("100"),"0:2:100:300")==null,"no group fallback");
   check(ChatExport.label(7,"{\"text\":\"a\\nb\"}").equals("a\nb"),"local text");

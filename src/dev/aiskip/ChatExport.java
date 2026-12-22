@@ -41,10 +41,12 @@ final class ChatExport {
      Class<?> k=f.thisObject.getClass();
      if(c0.isInstance(f.thisObject))chatRoot=new WeakReference<>(f.thisObject);
      if(k.getSimpleName().equals("SingleDetailFragment")){
-      String conv=convOf(f.thisObject);
+      // The page's own arguments name the chat it was opened from. Fields are a guess and come last.
+      String conv=convArgs(f.thisObject);if(conv==null)conv=convArgs(chatRoot.get());if(conv==null)conv=convOf(f.thisObject);
+      final String id=conv;
       View root=(View)k.getMethod("getView").invoke(f.thisObject);
       WeakReference<Object> target=chatRoot;
-      if(root!=null)root.postDelayed(()->{if(root.isAttachedToWindow())addRow(root,conv,target);},400);
+      if(root!=null)root.postDelayed(()->{if(root.isAttachedToWindow())addRow(root,id,target);},400);
      }
     }catch(Throwable t){android.util.Log.w("AISkip","Export hook: "+t.getClass().getSimpleName());}
    }});
@@ -53,11 +55,17 @@ final class ChatExport {
  }
 
  static String convOf(Object fragment){
+  String conv=convArgs(fragment);
+  return conv!=null?conv:fields(fragment,2);
+ }
+
+ static String convArgs(Object fragment){
+  if(fragment==null)return null;
   try{Bundle b=(Bundle)fragment.getClass().getMethod("getArguments").invoke(fragment);if(b!=null)
    for(String k:b.keySet()){Object v=b.get(k);if(v==null)continue;Matcher m=CONV.matcher(String.valueOf(v));if(m.find())return m.group();
     if(v instanceof Bundle)for(String k2:((Bundle)v).keySet()){Matcher m2=CONV.matcher(String.valueOf(((Bundle)v).get(k2)));if(m2.find())return m2.group();}}
   }catch(Throwable ignored){}
-  return fields(fragment,2);
+  return null;
  }
 
  /** Looks for a conversation id in String fields of the object and, one level down, of the objects it holds. */
@@ -165,25 +173,52 @@ final class ChatExport {
   final String reason;
   Local(ChatFiles.Chat c,String message){chat=c;reason=message;}
  }
- private static Local unavailable(){
-  return new Local(null,I18n.t("Не удалось однозначно определить локальный чат.","Could not uniquely identify the local chat."));
+ private static Local failed(String why){
+  android.util.Log.w("AISkip","Chat export local: "+why);
+  return new Local(null,why);
  }
  static Local local(String nick,String conv,int count){
-  if(count<0||count>ScreenHistory.LIMIT)return unavailable();
+  if(count<0||count>ScreenHistory.LIMIT)return failed("count");
+  if(ImDb.test("screen"))return failed("test");
   try{
    List<String> known=accounts();
    // The last screen, the most recent account and the current conversation can all differ.
    // Never substitute a previous chat when the current one cannot be identified.
-   if(conv==null&&known.size()==1&&(!encrypted(known.get(0))||ImDb.ready(known.get(0))))conv=findConv(nick,known.get(0));
-   String me=owner(known,conv);
-   if(me==null)return unavailable();
-   if(encrypted(me)&&!ImDb.ready(me))return new Local(null,I18n.t("TikTok ещё не открыл базу переписок. Открой любой чат, вернись сюда и попробуй снова.",
-      "TikTok has not opened the chat database yet. Open any chat, come back and try again."));
-   ChatFiles.Chat chat=loadPlain(conv,me,count);
-   return chat==null?new Local(null,I18n.t("На устройстве нет сохранённых сообщений этого чата.","No saved messages for this chat on this device.")):new Local(chat,null);
-  }catch(Exception e){
-   return new Local(null,I18n.t("Не удалось прочитать локальную переписку.","Could not read the local chat."));
+   if(known.isEmpty())return failed("no-db");
+   if(conv==null){
+    String only=null;
+    for(String a:known)if(!encrypted(a)||ImDb.ready(a)){
+     String c=findConv(nick,a);if(c==null)continue;
+     if(only!=null&&!only.equals(c))return failed("nick-ambiguous");
+     only=c;
+    }
+    conv=only;
+   }
+   if(conv==null)return failed("no-chat-id");
+   List<String> mine=owners(known,conv);
+   if(mine.isEmpty())return failed(conv.split(":")[1].equals("1")?"other-account":"group");
+   // Both people may be accounts of this phone. TikTok keeps the current account's database open, so it goes first.
+   java.util.Collections.sort(mine,(x,y)->Boolean.compare(ImDb.ready(y),ImDb.ready(x)));
+   String why="empty";
+   for(String me:mine){
+    if(encrypted(me)&&!ImDb.ready(me)){why="db-not-open";continue;}
+    ChatFiles.Chat chat=loadPlain(conv,me,count);
+    if(chat!=null)return new Local(chat,null);
+   }
+   return failed(why);
+  }catch(Throwable e){
+   Throwable c=e instanceof java.lang.reflect.InvocationTargetException&&e.getCause()!=null?e.getCause():e;
+   return failed("db-"+c.getClass().getSimpleName());
   }
+ }
+
+ /** Accounts of this phone that take part in the one-to-one chat, most recently used first. */
+ static List<String> owners(List<String> accounts,String conv){
+  List<String> out=new ArrayList<>();
+  if(conv==null||!CONV.matcher(conv).matches())return out;
+  String[] p=conv.split(":");
+  if(p[1].equals("1"))for(String a:accounts)if(a.equals(p[2])||a.equals(p[3]))out.add(a);
+  return out;
  }
 
  static String owner(List<String> accounts,String conv){

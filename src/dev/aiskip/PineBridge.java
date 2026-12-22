@@ -30,8 +30,33 @@ public final class PineBridge {
    return true;
   }catch(Throwable error){android.util.Log.e(TAG,"Pine initialization failed",error);return false;}
  }
+ private static int deferTries;
+ /**
+  * The original mod parses its cached list of 5900+ supporters (Z.v1.a(Context)) on the main thread at every start,
+  * about a third of the mod's whole start time. The list only decorates names, so load it on a background thread later.
+  * Called with the first hooks, when the mod's classes are loadable and the badge step has not run yet.
+  */
+ private static void deferSupporters(){
+  if(deferTries<0||deferTries>=3)return;deferTries++;
+  try{
+   final Method load=Class.forName("Z.v1",true,PineBridge.class.getClassLoader()).getDeclaredMethod("a",android.content.Context.class);
+   if(load.getReturnType()!=void.class||!Modifier.isStatic(load.getModifiers()))throw new NoSuchMethodException();
+   deferTries=-1;
+   Pine.hook(load,new MethodHook(){@Override public void beforeCall(Pine.CallFrame frame){
+    if(android.os.Looper.myLooper()!=android.os.Looper.getMainLooper())return;
+    final Object context=frame.args[0];frame.setResult(null);
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{Thread t=new Thread(()->{
+     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+     try{Pine.invokeOriginalMethod(load,null,context);android.util.Log.i(TAG,"Supporter list loaded in background");}
+     catch(Throwable error){android.util.Log.w(TAG,"Supporter list: "+error.getClass().getSimpleName());}
+    },"FraxTok-supporters");t.setDaemon(true);t.start();},8000);
+   }});
+   android.util.Log.i(TAG,"Supporter list deferred");
+  }catch(Throwable error){android.util.Log.w(TAG,"Supporter list not deferred: "+error.getClass().getSimpleName());}
+ }
  public static Member hook0(Object info,Member target,Method callback){
   synchronized(hooks){
+   deferSupporters();
    MethodHook.Unhook existing=hooks.get(target);if(existing!=null)return Pine.getHookRecord(Pine.getArtMethod(target)).backup;
    final String name=target.getDeclaringClass().getName()+"."+target.getName();
    // Ghost mode's intercept() hook keeps a Pine backup frame alive for the whole network call: SIGSEGV on Android 13.

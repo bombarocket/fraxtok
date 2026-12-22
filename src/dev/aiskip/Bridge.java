@@ -170,8 +170,15 @@ public final class Bridge {
  }
  static String pauseAsked="";
  /** No progress tick for 1.6 s means the video is paused: offer a one-tap missed-ad report, once per video. */
- static final Runnable PAUSE=()->{try{String id=currentId;if(id==null||id.equals(pauseAsked)||!chipTag.isEmpty()||!prefs.getBoolean("report_chip",true))return;if(SystemClock.elapsedRealtime()-lastPositionAt<1500)return;pauseAsked=id;long pos=lastPosition;
+ static final Runnable PAUSE=()->{try{String id=currentId;if(id==null||id.equals(pauseAsked)||!chipTag.isEmpty()||!prefs.getBoolean("report_chip",true))return;if(SystemClock.elapsedRealtime()-lastPositionAt<1500)return;Activity on=recoverActivity();if(on==null||!on.hasWindowFocus()||!videoShown(on.getWindow().getDecorView(),on.getWindow().getDecorView().getWidth()))return;pauseAsked=id;long pos=lastPosition;
   showChip("report:"+id,I18n.t("Тут реклама? Сообщить","Ad here? Report"),()->{Activity a=recoverActivity();if(a!=null)AdReport.confirm(a,"missed_ad",id,pos);},5000);}catch(Throwable ignored){}};
+ /** Leaving the feed (inbox, profile) also stops the ticks. The question only makes sense with the video on screen. */
+ static boolean videoShown(View v,int width){
+  if(v==null||!v.isShown())return false;
+  if(v instanceof android.view.TextureView||v instanceof android.view.SurfaceView){android.graphics.Rect r=new android.graphics.Rect();return v.getGlobalVisibleRect(r)&&r.width()>=width*.5f&&r.height()>width*.3f;}
+  if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(videoShown(g.getChildAt(i),width))return true;}
+  return false;
+ }
  static void hideChip(){if(chip!=null&&chip.getParent() instanceof ViewGroup)((ViewGroup)chip.getParent()).removeView(chip);chip=null;chipTag="";}
  static int dp(Context c,float n){return (int)(n*c.getResources().getDisplayMetrics().density+.5f);}
  static Object getAweme(Object player){
