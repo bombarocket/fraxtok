@@ -1,8 +1,9 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v37/FraxTok-47.9.3.apk",
-  "sha256": "D6362AEA29B86E039C42499FA216E543B35D5D4B47E625D25CDC6739D962F34B",
-  "build": 37,
-  "minBuild": 37,
-  "version": "v37",
-  "notes": "Обновление скачивается без браузера: прогресс в шторке, потом нажми на файл в «Скачанных». Если браузер зависнет на загрузке, открой «Файлы» → «Скачанные» и нажми на APK. / Updates download without the browser."
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v38/FraxTok-47.9.3.apk",
+  "sha256": "FBEBDF3C5F90A1BA85AD46AB8251BA7D2B9C5672256D36D30E748E8589DFD51C",
+  "build": 38,
+  "minBuild": 38,
+  "version": "v38",
+  "notes": "Реклама пропускается без ключа. На паузе можно сообщить о пропущенной рекламе, появились фильтры ленты и экспорт переписки. / Ads are skipped without an API key. Report missed ads on pause, new feed filters and chat export.",
+  "supportUrl": "https://t.me/fraxtok"
 }
