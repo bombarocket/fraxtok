@@ -30,13 +30,23 @@ Later releases from this repository install over the previous one and keep your 
 
 ## Modes
 
+**No key** works right after installation. The mod reads TikTok's own subtitles and, where there are none, recognizes speech (Vosk) and banners (Tesseract) on the phone. Less accurate than with a key; the video is not sent anywhere.
+
 **Gemini** gives the best results. Get a free key at [Google AI Studio](https://aistudio.google.com/apikey) (no card needed) and paste it into the mod settings; models rotate automatically when a quota runs out.
 
 **OpenRouter** works the same way with free (`:free`) models from [OpenRouter](https://openrouter.ai/keys). Paid models are blocked in code.
 
-**Offline** runs Vosk speech recognition and Tesseract OCR on the phone. Less accurate, but nothing leaves the device. It also kicks in automatically when the cloud quota is exhausted.
+The on-device check also kicks in when the cloud quota is exhausted.
 
 Detected ads are skipped automatically by default; tap "Undo" if a skip was wrong. Turn off "Skip every detected ad" to auto-skip only segments with verified boundaries.
+
+## Feed filters
+
+Mod Settings → "Feed filters": hide videos labeled as AI-generated, shorter or longer than you want, or by chosen authors. Full counts and publication times are there too. If the filters would empty a whole page, the mod keeps it.
+
+## Ad reports
+
+If an ad was missed, pause on it and tap the report button. If a skip was wrong, tap "Undo", then "Not an ad". After you confirm, the project's Google Form receives the report type, video ID, second and build number. No usernames, chats or keys. Up to 10 reports a day.
 
 ## Other
 
@@ -45,7 +55,7 @@ In the mod settings, "Privacy & chats":
 - Exact "last active" time instead of "5 min ago" or "Today".
 - PIN for chats.
 - Private notes next to a person's @handle.
-- Chat export: chat menu → "Export chat", HTML and JSON in Download/FraxTok.
+- Chat export: chat menu → "Export chat", last 50, 100, 500 messages or the whole chat, HTML and JSON in Download/FraxTok.
 - Chat statistics, computed on the phone.
 - Ask before liking an old video of someone you know.
 - Block TikTok analytics (event log, screen time).
@@ -60,6 +70,8 @@ In the mod settings, "Privacy & chats":
 The API key is stored only in the app's preferences on your device. In cloud mode, video clips, captions and the description go directly to the provider you chose (`generativelanguage.googleapis.com` or `openrouter.ai`). Offline mode makes no AI requests.
 
 Once a day the mod downloads an empty `ping.txt` from this repository's `stats` release. GitHub counts downloads, so the counter's daily growth shows roughly how many installs are active. No identifiers or data are sent; turn it off with "Anonymous usage count" in the ad skipper settings.
+
+Crash reports (since v35, always on): after a crash the next launch sends the crash type, build number, Android version, phone model and class/method names from the stack to the project's Google Form. No usernames, chats, tokens or keys. Up to 5 a day.
 
 Every release APK is scanned for API keys and the signing key before it is published.
 

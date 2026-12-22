@@ -73,8 +73,34 @@ final class SpeechOffers {
   return false;
  }
 
+ /** "Улучшить свои подарки ты можешь в …", "лети за картой … Wallet": sketch voice-overs that name a service without any call to action. */
+ static final java.util.regex.Pattern[] PITCHES={
+  java.util.regex.Pattern.compile("(?:улучшить|апгрейднуть|прокачать|вывести|обменять)\\s+(?:\\S+\\s+){0,2}(?:подар\\p{L}*|скин\\p{L}*|гифт\\p{L}*|нфт|nft)\\s+(?:(?:ты|вы)\\s+)?(?:можешь|можете|можно)\\s+(?:(?:в|на|через|у)\\s+|в)\\S{3,}(?=\\s|$)"),
+  java.util.regex.Pattern.compile("(?:можешь|можете|можно)\\s+(?:улучшить|апгрейднуть|прокачать|вывести|обменять)\\s+(?:\\S+\\s+){0,2}(?:подар\\p{L}*|скин\\p{L}*|гифт\\p{L}*|нфт|nft)\\s+(?:(?:в|на|через|у)\\s+|в)\\S{3,}(?=\\s|$)"),
+  java.util.regex.Pattern.compile("(?:лети(?:те)?|беги(?:те)?|приходи(?:те)?|заходи(?:те)?|переходи(?:те)?|обращайся)\\s+за\\s+карт\\p{L}+\\s+(?:\\S+\\s+){0,3}(?:вол+ет\\p{L}*|уол+ет\\p{L}*|валлет\\p{L}*|wallet|кошел\\p{L}*)(?=\\s|$)")};
+ static List<Mark> pitches(List<Word> words){
+  List<Mark> out=new ArrayList<>();
+  for(int i=0;i<words.size();i++){
+   int until=i;while(until+1<words.size()&&until-i<11&&words.get(until+1).start-words.get(until).end<2.5)until++; // the name often comes after a pause
+   String text=join(words,i,until);
+   for(java.util.regex.Pattern p:PITCHES){
+    java.util.regex.Matcher m=p.matcher(text);if(!m.lookingAt())continue;
+    if(has(join(words,Math.max(0,i-24),until),NEGATED))continue;
+    int end=i+m.group().trim().split("\\s+").length-1,start=i;if(i>0&&words.get(i-1).text.matches("а|и|но|ты|вы")&&words.get(i).start-words.get(i-1).end<.6)start--;
+    double conf=0;for(int j=start;j<=end;j++)conf+=words.get(j).confidence;conf/=end-start+1;
+    double from=words.get(start).start,to=words.get(end).end;if(conf<.45||to-from<1||to-from>12)continue;
+    out.add(new Mark(from,to,join(words,start,end),conf>=.72));i=end;break;
+   }
+  }
+  return out;
+ }
  static List<Mark> find(List<Word> words){return find(words,Collections.emptyList());}
  static List<Mark> find(List<Word> words,List<String> anchors){
+  List<Mark> out=pitches(words);
+  next:for(Mark m:offers(words,anchors)){for(Mark p:out)if(m.start<p.end&&m.end>p.start)continue next;out.add(m);}
+  Collections.sort(out,Comparator.comparingDouble(m->m.start));return out;
+ }
+ private static List<Mark> offers(List<Word> words,List<String> anchors){
   List<Mark> out=new ArrayList<>();
   for(int at=0;at<words.size();at++){
    Word anchor=words.get(at);

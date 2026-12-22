@@ -9,7 +9,7 @@ final class OfflineSpeech {
  static volatile String lastVtt="";
  static final class Unavailable extends IOException {Unavailable(String message){super(message);}}
  interface Control {void check()throws Exception;void found(SkipPolicy.Segment[] marks);}
- static boolean selected(){Engine.Task task=Engine.running.get();return Bridge.prefs!=null&&(Bridge.prefs.getBoolean("local_speech",false)||task!=null&&task.localFallback);}
+ static boolean selected(){Engine.Task task=Engine.running.get();return Bridge.prefs!=null&&(Bridge.prefs.getBoolean("local_speech",false)||Providers.key().isEmpty()||task!=null&&task.localFallback);}
  static void active()throws TrafficGuard.Cancelled {Engine.Task task=Engine.running.get();if(Thread.currentThread().isInterrupted()||task!=null&&(task.cancelled||task.version!=Engine.epoch||!Bridge.enabled()||!Engine.wantedIds.contains(task.id)))throw new TrafficGuard.Cancelled();}
  static void copy(Context context,String path,File destination,Control control)throws Exception{String[] children=context.getAssets().list(path);if(children.length>0){if(!destination.isDirectory()&&!destination.mkdirs())throw new IOException(I18n.t("Нет места для локальной модели","No storage space for local model"));for(String child:children)copy(context,path+"/"+child,new File(destination,child),control);}else if(!destination.isFile()){File temp=new File(destination.getPath()+".tmp");try(InputStream in=context.getAssets().open(path);OutputStream out=new FileOutputStream(temp)){byte[] bytes=new byte[65536];int n;while((n=in.read(bytes))>=0){control.check();out.write(bytes,0,n);}}catch(Exception e){temp.delete();throw e;}if(!temp.renameTo(destination))throw new IOException(I18n.t("Не удалось сохранить локальную модель","Failed to save local speech model"));}}
  static File prepare(Context context,Control control)throws Exception{
@@ -59,17 +59,18 @@ final class OfflineSpeech {
    return toWebVtt(all);
   }finally{LOCK.unlock();}
  }
- static SkipPolicy.Segment[] scan(Context context,File source,long duration,long position,Control control)throws Exception{return scan(context,source,duration,position,"",control);}
- static SkipPolicy.Segment[] scan(Context context,File source,long duration,long position,String description,Control control)throws Exception{
+ static SkipPolicy.Segment[] scan(Context context,File source,long duration,long position,Control control)throws Exception{return scan(context,source,duration,position,"",null,control);}
+ static SkipPolicy.Segment[] scan(Context context,File source,long duration,long position,String description,List<SpeechOffers.Word> captions,Control control)throws Exception{
   while(!LOCK.tryLock(100,java.util.concurrent.TimeUnit.MILLISECONDS))control.check();
   long started=SystemClock.elapsedRealtime();try{
    control.check();ActivityManager manager=(ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();manager.getMemoryInfo(mem);if(mem.lowMemory||mem.availMem<300L*1024*1024)throw new Unavailable(I18n.t("Мало свободной памяти для локальной речи; облако не включалось","Not enough free RAM for local speech; cloud skipped"));
-   List<String> anchors=VideoHints.anchors(description);
+   lastVtt="";List<String> anchors=VideoHints.anchors(description);
+   if(captions!=null&&CaptionSpeech.gaps(captions,duration/1000.0).isEmpty()){SkipPolicy.Segment[] ready=segments(SpeechOffers.find(captions,anchors),duration);control.found(ready);return ready;}
    SpeechPcm.RmsTracker rms=new SpeechPcm.RmsTracker(duration/1000.0);
-   File folder=prepare(context,control);List<SpeechOffers.Word> settled=new ArrayList<>(),allWords=new ArrayList<>();final List<SpeechOffers.Mark> marks=new ArrayList<>();
+   File folder=prepare(context,control);List<SpeechOffers.Word> settled=new ArrayList<>(),allWords=new ArrayList<>();final List<SpeechOffers.Mark> marks=captions==null?new ArrayList<>():SpeechOffers.find(captions,anchors);
    try(Model model=new Model(folder.getAbsolutePath())){
-    List<double[]> windows=new ArrayList<>();double seconds=duration/1000.0;for(double begin=0;begin<seconds;begin+=52)windows.add(new double[]{begin,Math.min(seconds,begin+60)});
-    int first=Math.min(windows.size()-1,(int)(Math.max(0,position/1000.0-3)/52));List<double[]> ordered=new ArrayList<>();for(int i=first;i<windows.size();i++)ordered.add(windows.get(i));for(int i=0;i<first;i++)ordered.add(windows.get(i));
+    List<double[]> windows=captions==null?new ArrayList<>():CaptionSpeech.gaps(captions,duration/1000.0);double seconds=duration/1000.0;if(captions==null)for(double begin=0;begin<seconds;begin+=52)windows.add(new double[]{begin,Math.min(seconds,begin+60)});
+    int first=captions==null?Math.min(windows.size()-1,(int)(Math.max(0,position/1000.0-3)/52)):0;List<double[]> ordered=new ArrayList<>();for(int i=first;i<windows.size();i++)ordered.add(windows.get(i));for(int i=0;i<first;i++)ordered.add(windows.get(i));
     int decodedWindows=0;IOException lastDecodeError=null;
     for(double[] range:ordered){control.check();Bridge.status=I18n.t("Без API: читаем речь "+(int)range[0]+"–"+(int)range[1]+" с","Offline: scanning speech "+(int)range[0]+"–"+(int)range[1]+"s");
      try(Recognizer recognizer=new Recognizer(model,16000)){
@@ -101,7 +102,7 @@ final class OfflineSpeech {
     }
     if(decodedWindows==0&&lastDecodeError!=null)throw lastDecodeError;
    }
-   SkipPolicy.Segment[] result=segments(SpeechOffers.refineBoundaries(marks,rms.finish(),rms.bucketSec,duration/1000.0),duration);if(Bridge.prefs!=null&&Bridge.prefs.getBoolean("hidden_captions",true)&&!allWords.isEmpty())lastVtt=toWebVtt(allWords);Bridge.prefs.edit().putLong("last_local_speech_ms",SystemClock.elapsedRealtime()-started).putInt("last_local_speech_marks",result.length).apply();return result;
+   SkipPolicy.Segment[] result=segments(SpeechOffers.refineBoundaries(marks,rms.finish(),rms.bucketSec,duration/1000.0),duration);if(Bridge.prefs!=null&&Bridge.prefs.getBoolean("hidden_captions",true)&&!allWords.isEmpty()&&captions==null)lastVtt=toWebVtt(allWords);Bridge.prefs.edit().putLong("last_local_speech_ms",SystemClock.elapsedRealtime()-started).putInt("last_local_speech_marks",result.length).apply();return result;
   }finally{LOCK.unlock();}
  }
  static List<SpeechOffers.Word> words(JSONObject value,String key,double offset)throws JSONException{List<SpeechOffers.Word> words=new ArrayList<>();JSONArray items=value.optJSONArray(key);if(items!=null)for(int i=0;i<items.length();i++){JSONObject x=items.getJSONObject(i);double start=x.optDouble("start",Double.NaN),end=x.optDouble("end",Double.NaN);if(Double.isFinite(start)&&Double.isFinite(end)&&end>start)words.add(new SpeechOffers.Word(x.optString("word"),start+offset,end+offset,x.optDouble("conf",1)));}return words;}

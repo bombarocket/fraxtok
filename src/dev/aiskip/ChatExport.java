@@ -1,62 +1,51 @@
 package dev.aiskip;
 
-import android.app.Activity;
-import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import top.canyie.pine.Pine;
 import top.canyie.pine.callback.MethodHook;
 
-/**
- * Chat export, like Telegram's: the "..." page of a chat gets a row "Экспорт переписки". It reads the messages TikTok
- * keeps on the phone (databases/<uid>_im.db, read-only) and writes an HTML page and a JSON file to Download/FraxTok.
- * Nothing leaves the phone. Only messages already synced to this phone are included.
- */
+/** Tap for this conversation. A long press keeps the optional file import accessible. */
 final class ChatExport {
  private static final String TAG="fraxtok-export";
  static final Pattern CONV=Pattern.compile("\\d+:\\d+:\\d+:\\d+");
- static volatile String lastConv;
  private static boolean installed;
+ private static WeakReference<Object> chatRoot=new WeakReference<>(null);
  private ChatExport(){}
-
- static final class Msg{final long sender,time;final String text;Msg(long s,long t,String x){sender=s;time=t;text=x;}}
 
  static synchronized void install(ClassLoader loader){
   if(installed)return;
   try{
    // The "..." page (SingleDetailFragment) lives in a split module under an obfuscated package, so the hook goes on
-   // the base Fragment.onViewCreated (found from the chat root fragment) and the page is recognised by its simple name.
+   // the base Fragment.onResume (found from the chat root fragment) and the page is recognised by its simple name.
    Class<?> c0=Class.forName("com.ss.android.ugc.aweme.im.sdk.chat.ui.singleactivity.BaseChatRootFragment",false,loader);
    Method created=null;
    for(Class<?> k=c0;k!=null&&k!=Object.class;k=k.getSuperclass())try{created=k.getDeclaredMethod("onResume");}catch(NoSuchMethodException ignored){}
-   if(created==null){android.util.Log.w("AISkip","Chat export: base onViewCreated not found");return;}
+   if(created==null){android.util.Log.w("AISkip","Chat export: base onResume not found");return;}
    Pine.hook(created,new MethodHook(){@Override public void afterCall(Pine.CallFrame f){
     try{
-     Class<?> k=f.thisObject.getClass();String n=k.getName();
-     if(k.getSimpleName().equals("SingleDetailFragment")){String c=convOf(f.thisObject);if(c!=null)lastConv=c;android.util.Log.i("AISkip","Export page "+n+" conv="+(c!=null)+" last="+(lastConv!=null));View root=(View)k.getMethod("getView").invoke(f.thisObject);if(root==null)return;root.postDelayed(()->addRow(root),400);}
-     else if(n.contains(".chat.")&&n.endsWith("Fragment")){String c=convOf(f.thisObject);if(c!=null){lastConv=c;android.util.Log.i("AISkip","Export chat seen "+k.getSimpleName());}}
+     Class<?> k=f.thisObject.getClass();
+     if(c0.isInstance(f.thisObject))chatRoot=new WeakReference<>(f.thisObject);
+     if(k.getSimpleName().equals("SingleDetailFragment")){
+      String conv=convOf(f.thisObject);
+      View root=(View)k.getMethod("getView").invoke(f.thisObject);
+      WeakReference<Object> target=chatRoot;
+      if(root!=null)root.postDelayed(()->{if(root.isAttachedToWindow())addRow(root,conv,target);},400);
+     }
     }catch(Throwable t){android.util.Log.w("AISkip","Export hook: "+t.getClass().getSimpleName());}
    }});
    installed=true;android.util.Log.i("AISkip","Chat export installed");
@@ -85,19 +74,27 @@ final class ChatExport {
   return null;
  }
 
- private static void addRow(View root){
-  if(root.findViewWithTag(TAG)!=null)return;
+ static boolean current(Object fragment){return fragment!=null&&chatRoot.get()==fragment;}
+
+ private static void bind(View row,String nick,String conv,WeakReference<Object> target){
+  row.setOnClickListener(v->ChatArchivePicker.start(v,nick,conv,target.get()));
+  row.setOnLongClickListener(v->{ChatArchivePicker.manual(v);return true;});
+ }
+
+ private static void addRow(View root,String conv,WeakReference<Object> target){
+  View existing=root.findViewWithTag(TAG);
   int id=root.getResources().getIdentifier("title_tv","id",root.getContext().getPackageName());
   List<View> titles=new ArrayList<>();collect(root,id,titles);for(int i=titles.size()-1;i>=0;i--)if(findIcon((ViewGroup)titles.get(i).getParent())==null||inPager(titles.get(i)))titles.remove(i);
   if(titles.size()<2)return;
   View a=titles.get(0),last=titles.get(titles.size()-1);
+  if(existing!=null){bind(existing,title(root,a),conv,target);return;}
   // The rows' list: the nearest vertical LinearLayout above the last label that holds several rows.
   ViewGroup box=null;
   for(Object x=last.getParent();x instanceof ViewGroup;x=((ViewGroup)x).getParent()){ViewGroup g=(ViewGroup)x;
    if(!(g instanceof android.widget.LinearLayout)||((android.widget.LinearLayout)g).getOrientation()!=android.widget.LinearLayout.VERTICAL)continue;
    int rows=g.getChildCount();
    if(rows>=4){box=g;break;}}
-  if(box==null){StringBuilder dbg=new StringBuilder("Export: rows list not found, last=").append(((TextView)last).getText());for(Object x=last.getParent();x instanceof ViewGroup;x=((ViewGroup)x).getParent()){ViewGroup g=(ViewGroup)x;dbg.append(" / ").append(g.getClass().getName()).append(g instanceof android.widget.LinearLayout?(((android.widget.LinearLayout)g).getOrientation()==1?" V":" H"):"").append(g.getChildCount());}android.util.Log.w("AISkip",dbg.toString());return;}
+  if(box==null)return;
   View lastRow=last;while(lastRow.getParent()!=box)lastRow=(View)lastRow.getParent();
   TextView proto=(TextView)last;
   // Same layout as TikTok's rows: icon column, then the label. The icon is a "download" arrow drawn in the label's color,
@@ -119,7 +116,7 @@ final class ChatExport {
   android.util.TypedValue tv=new android.util.TypedValue();
   if(root.getContext().getTheme().resolveAttribute(android.R.attr.selectableItemBackground,tv,true))row.setBackgroundResource(tv.resourceId);
   final String nick=title(root,a);
-  row.setOnClickListener(v->start(v,nick));
+  bind(row,nick,conv,target);
   box.addView(row,box.indexOfChild(lastRow)+1,new ViewGroup.LayoutParams(-1,-2));
  }
 
@@ -163,74 +160,92 @@ final class ChatExport {
   if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)collect(g.getChildAt(i),id,out);}
  }
 
- private static ViewGroup common(View a,View b){
-  for(Object x=a.getParent();x instanceof ViewGroup;x=((ViewGroup)x).getParent()){
-   for(Object y=b.getParent();y instanceof ViewGroup;y=((ViewGroup)y).getParent())if(x==y)return (ViewGroup)x;}
-  return null;
+ static final class Local {
+  final ChatFiles.Chat chat;
+  final String reason;
+  Local(ChatFiles.Chat c,String message){chat=c;reason=message;}
+ }
+ private static Local unavailable(){
+  return new Local(null,I18n.t("Не удалось однозначно определить локальный чат.","Could not uniquely identify the local chat."));
+ }
+ static Local local(String nick,String conv,int count){
+  if(count<0||count>ScreenHistory.LIMIT)return unavailable();
+  try{
+   List<String> known=accounts();
+   // The last screen, the most recent account and the current conversation can all differ.
+   // Never substitute a previous chat when the current one cannot be identified.
+   if(conv==null&&known.size()==1&&(!encrypted(known.get(0))||ImDb.ready(known.get(0))))conv=findConv(nick,known.get(0));
+   String me=owner(known,conv);
+   if(me==null)return unavailable();
+   if(encrypted(me)&&!ImDb.ready(me))return new Local(null,I18n.t("TikTok ещё не открыл базу переписок. Открой любой чат, вернись сюда и попробуй снова.",
+      "TikTok has not opened the chat database yet. Open any chat, come back and try again."));
+   ChatFiles.Chat chat=loadPlain(conv,me,count);
+   return chat==null?new Local(null,I18n.t("На устройстве нет сохранённых сообщений этого чата.","No saved messages for this chat on this device.")):new Local(chat,null);
+  }catch(Exception e){
+   return new Local(null,I18n.t("Не удалось прочитать локальную переписку.","Could not read the local chat."));
+  }
  }
 
- private static void start(View v,String nick){
-  Toast.makeText(v.getContext(),I18n.t("Сохраняю переписку…","Saving chat…"),Toast.LENGTH_SHORT).show();
-  new Thread(()->{String res;
-   try{String conv=findConv(nick);if(conv==null)conv=lastConv;
-    if(conv==null)res=I18n.t("Не нашёл этот чат на телефоне. Открой переписку, пролистай её и попробуй снова","Chat not found on this phone. Open it, scroll it and try again");
-    else{String saved=export(conv);res=saved==null?I18n.t("В этом чате нет сообщений на телефоне","No messages of this chat on the phone"):I18n.t("Сохранено: ","Saved: ")+saved;}
-   }catch(Throwable t){android.util.Log.w("AISkip","Export: "+t);res=I18n.t("Не получилось сохранить: ","Export failed: ")+t.getClass().getSimpleName();}
-   final String done=res;Bridge.MAIN.post(()->Toast.makeText(v.getContext(),done,Toast.LENGTH_LONG).show());
-  },"fraxtok-export").start();
+ static String owner(List<String> accounts,String conv){
+  if(conv==null||!CONV.matcher(conv).matches())return null;
+  String[] parts=conv.split(":");
+  if(!parts[1].equals("1"))return null;
+  boolean left=accounts.contains(parts[2]),right=accounts.contains(parts[3]);
+  return left==right?null:left?parts[2]:parts[3];
  }
 
  /** Finds the one-to-one conversation with the person whose nick or @handle is shown on the page. */
- static String findConv(String nick){
+ static String findConv(String nick,String me)throws Exception{
   if(nick==null)return null;
   String n=nick.trim(),h=n.startsWith("@")?n.substring(1):n;
   File dir=Bridge.context.getDatabasePath("x").getParentFile();
-  // Every account logged in on this phone has its own pair of databases: try them all.
-  for(String me:accounts()){
    long uid=0;File contacts=new File(dir,"db_im_contact-"+me);
    if(contacts.exists())try(SQLiteDatabase c=SQLiteDatabase.openDatabase(contacts.getPath(),null,SQLiteDatabase.OPEN_READONLY);
-       Cursor q=c.rawQuery("select UID from IM_USER_BASE_INFO where trim(NICK_NAME)=? collate nocase or UNIQUE_ID=? collate nocase limit 1",new String[]{n,h})){if(q.moveToNext())uid=q.getLong(0);}
-   if(uid==0)continue;
-   try(SQLiteDatabase db=SQLiteDatabase.openDatabase(new File(dir,me+"_im.db").getPath(),null,SQLiteDatabase.OPEN_READONLY);
-       Cursor q=db.rawQuery("select conversation_id from msg where conversation_type=1 and (conversation_id like ? or conversation_id like ?) group by conversation_id order by count(*) desc limit 1",new String[]{"%:"+uid,"%:"+uid+":%"})){
-    if(q.moveToNext())return q.getString(0);}
-  }
-  return null;
+       Cursor q=c.rawQuery("select UID from IM_USER_BASE_INFO where trim(NICK_NAME)=? collate nocase or UNIQUE_ID=? collate nocase limit 2",new String[]{n,h})){if(q.moveToNext())uid=q.getLong(0);if(q.moveToNext())return null;}
+   if(uid==0)return null;
+   List<String[]> found=msgQuery(me,"select distinct conversation_id from msg where conversation_type=1 and (conversation_id like ? or conversation_id like ?) limit 2",new String[]{"%:"+uid,"%:"+uid+":%"});
+   return found.size()==1?found.get(0)[0]:null;
+ }
+
+ static boolean encrypted(String me){return Bridge.context.getDatabasePath("encrypted_"+me+"_im.db").exists();}
+
+ static List<String[]> msgQuery(String me,String sql,String[] args)throws Exception{
+  List<String[]> out=new ArrayList<>();
+  if(encrypted(me)||ImDb.ready(me))return ImDb.query(me,sql,args);
+  if(!Bridge.context.getDatabasePath(me+"_im.db").isFile())throw new java.io.IOException();
+  try(SQLiteDatabase db=SQLiteDatabase.openDatabase(Bridge.context.getDatabasePath(me+"_im.db").getPath(),null,SQLiteDatabase.OPEN_READONLY);Cursor q=db.rawQuery(sql,args)){
+   int n=q.getColumnCount();while(q.moveToNext()){String[] r=new String[n];for(int i=0;i<n;i++)r[i]=q.getString(i);out.add(r);}}
+  return out;
  }
 
  /** uids of the accounts whose chat databases are on this phone, most recently used first. */
  static List<String> accounts(){
   File dir=Bridge.context.getDatabasePath("x").getParentFile();List<File> dbs=new ArrayList<>();
-  String[] names=dir.list();if(names!=null)for(String f:names)if(f.endsWith("_im.db")&&f.substring(0,f.length()-6).matches("\\d+"))dbs.add(new File(dir,f));
+  String[] names=dir.list();if(names!=null)for(String f:names){String b=f.startsWith("encrypted_")?f.substring(10):f;if(b.endsWith("_im.db")&&b.substring(0,b.length()-6).matches("\\d+"))dbs.add(new File(dir,f));}
   java.util.Collections.sort(dbs,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
-  List<String> out=new ArrayList<>();for(File f:dbs)out.add(f.getName().substring(0,f.getName().length()-6));
+  List<String> out=new ArrayList<>();for(File f:dbs){String b=f.getName().startsWith("encrypted_")?f.getName().substring(10):f.getName();b=b.substring(0,b.length()-6);if(!out.contains(b))out.add(b);}
   return out;
  }
 
- /** Writes HTML and JSON, returns the folder shown to the user. */
- static String export(String conv)throws Exception{
-  File dir=Bridge.context.getDatabasePath("x").getParentFile();String me=null;
-  // The account whose uid is part of the conversation id ("0:1:A:B") owns this chat.
-  for(String a:accounts())if((":"+conv+":").contains(":"+a+":")){me=a;break;}
-  if(me==null){List<String> all=accounts();if(all.isEmpty())return null;me=all.get(0);}
+ static ChatFiles.Chat loadPlain(String conv,String me,int count)throws Exception{
+  File dir=Bridge.context.getDatabasePath("x").getParentFile();
   long myUid=Long.parseLong(me);
   Map<Long,String> names=new HashMap<>();
   File contacts=new File(dir,"db_im_contact-"+me);
-  if(contacts.exists())try(SQLiteDatabase c=SQLiteDatabase.openDatabase(contacts.getPath(),null,SQLiteDatabase.OPEN_READONLY);Cursor q=c.rawQuery("select UID,UNIQUE_ID,NICK_NAME from IM_USER_BASE_INFO",null)){
+  if(contacts.exists())try(SQLiteDatabase c=SQLiteDatabase.openDatabase(contacts.getPath(),null,SQLiteDatabase.OPEN_READONLY);Cursor q=c.rawQuery("select UID,UNIQUE_ID,NICK_NAME from IM_USER_BASE_INFO where UID in (?,?)",new String[]{conv.split(":")[2],conv.split(":")[3]})){
    while(q.moveToNext()){String h=q.getString(1);names.put(q.getLong(0),h!=null&&!h.isEmpty()?"@"+h:q.getString(2));}}
-  List<Msg> msgs=new ArrayList<>();
-  try(SQLiteDatabase db=SQLiteDatabase.openDatabase(new File(dir,me+"_im.db").getPath(),null,SQLiteDatabase.OPEN_READONLY);
-      Cursor q=db.rawQuery("select sender,created_time,type,content from msg where conversation_id=? and deleted=0 order by created_time",new String[]{conv})){
-   while(q.moveToNext())msgs.add(new Msg(q.getLong(0),q.getLong(1),label(q.getInt(2),q.getString(3))));
+  List<ChatArchive.Row> msgs=new ArrayList<>();
+  for(String[] r:msgQuery(me,"select sender,created_time,type,content from msg where conversation_id=? and ifnull(deleted,0)=0 order by created_time desc, rowid desc limit ?",new String[]{conv,count==0?"-1":Integer.toString(count)})){
+   long sender=Long.parseLong(r[0]);
+   String author=names.get(sender);
+   msgs.add(new ChatArchive.Row(Long.parseLong(r[1]),author==null?r[0]:author,label(Integer.parseInt(r[2]),r[3]),sender==myUid));
   }
   if(msgs.isEmpty())return null;
-  long other=0;for(String s:conv.split(":"))try{long u=Long.parseLong(s);if(u>1000&&u!=myUid)other=u;}catch(Exception ignored){}
-  String partner=names.containsKey(other)?names.get(other):String.valueOf(other);
-  String me2=names.containsKey(myUid)?names.get(myUid):I18n.t("Я","Me");
-  String base="chat_"+partner.replaceAll("[^A-Za-z0-9_.@-]","_")+"_"+new SimpleDateFormat("yyyyMMdd_HHmm",Locale.US).format(new Date());
-  write(base+".html",html(partner,myUid,me2,names,msgs).getBytes("UTF-8"),"text/html");
-  write(base+".json",json(partner,myUid,names,msgs).getBytes("UTF-8"),"application/json");
-  return "Download/FraxTok/"+base+".html ("+msgs.size()+")";
+  java.util.Collections.reverse(msgs);
+  String[] parts=conv.split(":");
+  String other=parts[2].equals(me)?parts[3]:parts[2];
+  String partner=names.get(Long.parseLong(other));
+  return new ChatFiles.Chat(partner==null||partner.isEmpty()?other:partner,msgs,false,0,false);
  }
 
  /** Text for one message: plain text when there is some, otherwise a short label for the kind of message. */
@@ -258,32 +273,5 @@ final class ChatExport {
     case 'u':if(i+4<s.length()){try{b.append((char)Integer.parseInt(s.substring(i+1,i+5),16));i+=4;}catch(Exception e){b.append(n);}}break;
     default:b.append(n);}}
   return b.toString();
- }
-
- static String esc(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;");}
-
- static String html(String partner,long me,String myName,Map<Long,String> names,List<Msg> msgs){
-  StringBuilder s=new StringBuilder("<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
-   .append(esc(partner)).append("</title><style>body{margin:0;background:#f2f2f2;font:15px/1.4 system-ui,sans-serif;color:#161823}header{position:sticky;top:0;background:#fff;padding:14px 16px;border-bottom:1px solid #e3e3e4;font-weight:600}main{max-width:720px;margin:0 auto;padding:12px}.d{text-align:center;color:#8a8b91;font-size:12px;margin:16px 0 8px}.m{max-width:75%;margin:4px 0;padding:8px 12px;border-radius:16px;background:#fff;white-space:pre-wrap;word-wrap:break-word}.me{margin-left:auto;background:#fe2c55;color:#fff}.t{display:block;font-size:11px;opacity:.6;margin-top:2px;text-align:right}</style></head><body><header>")
-   .append(esc(partner)).append(" · ").append(msgs.size()).append("</header><main>");
-  SimpleDateFormat day=new SimpleDateFormat("d MMMM yyyy",new Locale("ru")),time=new SimpleDateFormat("HH:mm",Locale.US);String prev="";
-  for(Msg m:msgs){String d=day.format(new Date(m.time));if(!d.equals(prev)){s.append("<div class=\"d\">").append(d).append("</div>");prev=d;}
-   s.append("<div class=\"m").append(m.sender==me?" me":"").append("\">").append(esc(m.text)).append("<span class=\"t\">").append(time.format(new Date(m.time))).append("</span></div>");}
-  return s.append("</main></body></html>").toString();
- }
-
- static String json(String partner,long me,Map<Long,String> names,List<Msg> msgs){
-  try{JSONObject o=new JSONObject();o.put("chat",partner);JSONArray a=new JSONArray();
-   for(Msg m:msgs){JSONObject x=new JSONObject();x.put("from",m.sender==me?"me":(names.containsKey(m.sender)?names.get(m.sender):String.valueOf(m.sender)));x.put("time",m.time);x.put("text",m.text);a.put(x);}
-   o.put("messages",a);return o.toString(1);}catch(Exception e){return "{}";}
- }
-
- private static void write(String name,byte[] data,String mime)throws Exception{
-  if(Build.VERSION.SDK_INT>=29){
-   ContentValues v=new ContentValues();v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,mime);
-   v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,"Download/FraxTok");
-   android.net.Uri u=Bridge.context.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,v);
-   try(OutputStream o=Bridge.context.getContentResolver().openOutputStream(u)){o.write(data);}
-  }else{File d=new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),"FraxTok");d.mkdirs();try(FileOutputStream o=new FileOutputStream(new File(d,name))){o.write(data);}}
  }
 }

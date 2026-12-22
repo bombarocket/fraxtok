@@ -14,12 +14,12 @@ import java.util.*;
 public final class Bridge {
  static final Handler MAIN=new Handler(Looper.getMainLooper());
  static volatile Context context; static volatile SharedPreferences prefs;
- static volatile String status="";static String statusText(){return status.isEmpty()?I18n.t("Добавь ключ Gemini в настройках","Add your Gemini API key in settings"):status;}
+ static volatile String status="";static String statusText(){return status.isEmpty()?I18n.t("Готов к проверке","Ready to scan"):status;}
  static volatile WeakReference<Activity> activity=new WeakReference<>(null);
  static volatile List<?> feed=Collections.emptyList(); static Object lastFeed;
  static final SkipPolicy POLICY=new SkipPolicy(); static volatile String currentId="";
  static WeakReference<Object> controller=new WeakReference<>(null);
- static String chipTag="";static TextView chip;static long lastTick;static long lastDuration,lastLocalRetry;static volatile long lastPosition,lastPositionAt;
+ static String chipTag="";static TextView chip;static volatile boolean ownVideo;static long lastTick;static long lastDuration,lastLocalRetry;static volatile long lastPosition,lastPositionAt;
  static boolean initialized,initQueued,lifecycleRegistered;
  static void registerLifecycle(Application app){
   if(lifecycleRegistered||app==null)return;
@@ -76,7 +76,7 @@ public final class Bridge {
  }
  private static synchronized void initialize(Application app,Context base){
   if(initialized)return;
-  try{context=base.getApplicationContext();if(context==null)context=base;prefs=context.getSharedPreferences("ttmod_ai_skip",0);initialized=true;TempFiles.startSweep(context);
+  try{context=base.getApplicationContext();if(context==null)context=base;prefs=context.getSharedPreferences("ttmod_ai_skip",0);initialized=true;Updater.initNotes();TempFiles.startSweep(context);
    if(!prefs.getBoolean("data_saver_v1",false))prefs.edit().putInt("ahead",0).putBoolean("cloud_on_metered",false).putBoolean("data_saver_v1",true).apply();
    if(!prefs.getBoolean("network_auto_v7",false))prefs.edit().putInt("ahead",Math.max(1,prefs.getInt("ahead",0))).putBoolean("cloud_on_metered",true).putBoolean("economy",true).putBoolean("network_auto_v7",true).apply();
    if(!prefs.getBoolean("quota_policy_v10",false)){android.content.SharedPreferences.Editor edit=prefs.edit().putBoolean("quota_policy_v10",true).putBoolean("save_requests",true);if(!FreeModels.google(prefs.getString("model","gemini-3.1-flash-lite")))edit.putString("model","gemini-3.1-flash-lite");edit.apply();}
@@ -84,13 +84,13 @@ public final class Bridge {
    if(!prefs.getBoolean("local_v24",false))prefs.edit().putBoolean("local_visual",true).putBoolean("local_auto",true).putBoolean("local_on_quota",true).putBoolean("local_v24",true).apply();
    status=OfflineSpeech.selected()?I18n.t("Без API: готов к локальной речи","Offline mode: ready for local speech"):prefs.getBoolean("local_visual",true)?I18n.t("Готов к локальной проверке","Ready for local banner check"):Providers.key().isEmpty()?I18n.t("Добавь ключ выбранного сервиса","Add API key for selected provider"):I18n.t("Готов к анализу","Ready to analyze");
    registerLifecycle(app);
-   recoverActivity();
+   Activity resumed=recoverActivity();if(resumed!=null)MAIN.post(()->Updater.onResume(resumed));
    if(prefs.getBoolean("debug_native_checks",false))MAIN.postDelayed(NativeDiagnostics::run,1500);
    MAIN.postDelayed(()->Updater.check(false),4000);
    MAIN.postDelayed(Stats::maybePing,20000);MAIN.postDelayed(OverlayProbe::maybeStart,8000);ClassLoader cl=app.getClassLoader();CrashReport.installHandler();Experiments.boot();
    // Feature hooks look up TikTok classes from split dex files, which took ~2.5 s of the main thread on cold start.
    // They are not needed for the first screen, so they install on one low-priority thread once TikTok has drawn.
-   MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("active",()->ActiveTime.install(cl));timed("streak",()->StreakPacer.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("badges",()->Badges.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);
+   MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("active",()->ActiveTime.install(cl));timed("chat-store",()->ImDb.install(cl));timed("streak",()->StreakPacer.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("badges",()->Badges.install(cl));if(ExactDisplay.enabled())timed("display",()->ExactDisplay.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);
    if(prefs.getBoolean("debug_local_probe",false))MAIN.postDelayed(LocalProbe::start,5000);
    if(!OfflineSpeech.selected()&&!prefs.getBoolean("debug_speech_probe",false)&&(!prefs.getBoolean("local_visual",true)||prefs.getBoolean("cloud_fallback",true)))ModelCatalog.refresh(false);
    if(prefs.getBoolean("debug_speech_probe",false))MAIN.postDelayed(SpeechProbe::start,3000);
@@ -115,7 +115,9 @@ public final class Bridge {
   if(LocalProbe.busy)return;
   if(activity.get()==null)MAIN.post(()->{Activity a=recoverActivity();if(a!=null)Updater.onResume(a);});
   try{
-   if(!enabled()||duration<=0)return;
+   if(prefs==null||duration<=0)return;
+   boolean analyzing=enabled();
+   if(!analyzing&&!ExactDisplay.enabled())return;
    Object aweme=getAweme(player);if(aweme==null)return;
    String id=String.valueOf(call(aweme,"getAid"));if(id.isEmpty()||id.equals("null"))return;
    Object video=call(aweme,"getVideo");if(video==null)return;
@@ -125,9 +127,11 @@ public final class Bridge {
     Object address=call(video,"getProperPlayAddr");Object sid=address==null?null:call(address,"getSourceId");if(!source.equals(sid))return;
    }
    long now=SystemClock.elapsedRealtime();boolean changed=!id.equals(currentId);
-   boolean networkChanged=Engine.position(id,position);
-   if(changed){currentId=id;lastLocalRetry=now;POLICY.reset(id);controller=new WeakReference<>(player);android.util.Log.i("AISkip","Focus "+id+" duration="+duration);Engine.focus(aweme,feed);MAIN.post(Bridge::hideChip);Timeline.invalidateAll();}
+   boolean networkChanged=analyzing&&Engine.position(id,position);
+   if(changed){ownVideo=Engine.ownAuthor(aweme);currentId=id;lastLocalRetry=now;POLICY.reset(id);controller=new WeakReference<>(player);android.util.Log.i("AISkip","Focus "+id+" duration="+duration);if(analyzing)Engine.focus(aweme,feed);ExactDisplay.focus(aweme,id);MAIN.post(Bridge::hideChip);Timeline.invalidateAll();}
    if(!changed&&now-lastTick<85)return;lastTick=now;lastDuration=duration;lastPosition=position;lastPositionAt=now;
+   if(ownVideo||!analyzing)return;
+   MAIN.removeCallbacks(PAUSE);MAIN.postDelayed(PAUSE,1600);
    if(!changed&&networkChanged)Engine.focus(aweme,feed);
    if(!changed&&now-lastLocalRetry>15000){lastLocalRetry=now;Engine.focus(aweme,feed);}
    Engine.Result result=Engine.get(id);
@@ -143,6 +147,7 @@ public final class Bridge {
  static void seek(Object player,String id,long target,long duration,SkipPolicy.Segment segment,long from,boolean allowUndo){
   try{
    if(!id.equals(currentId)||recoverActivity()==null)return;
+   if(allowUndo&&ownVideo)return;
    if(allowUndo&&(SystemClock.elapsedRealtime()-lastPositionAt>1500||!SkipPolicy.canSeek(segment,lastPosition,duration))){hideChip();return;}
    Object aweme=getAweme(player);if(aweme==null||!id.equals(String.valueOf(call(aweme,"getAid"))))return;
    Object manager=call(player,"getPlayerManager");long clampedTarget=Math.max(0,Math.min(target,duration-100));float percentage=(float)(clampedTarget*100.0/duration);
@@ -150,19 +155,44 @@ public final class Bridge {
    Method method=manager.getClass().getMethod("seek",float.class);method.setAccessible(true);method.invoke(manager,percentage);
    android.util.Log.i("AISkip","Seek "+id+" from="+from+" target="+target+" undo="+!allowUndo);
    POLICY.suppress(segment.start);hideChip();
-   if(allowUndo){prefs.edit().putInt("skips",prefs.getInt("skips",0)+1).apply();SkipStats.skipped(from,clampedTarget);showChip("undo:"+id,I18n.t("Реклама пропущена · Вернуть","Ad skipped · Undo"),()->{POLICY.suppress(segment.start);SkipStats.undone(from,clampedTarget);seek(player,id,Math.max(0,from-100),duration,segment,from,false);},4000);}
+   if(allowUndo){prefs.edit().putInt("skips",prefs.getInt("skips",0)+1).apply();SkipStats.skipped(from,clampedTarget);showChip("undo:"+id,I18n.t("Реклама пропущена · Вернуть","Ad skipped · Undo"),()->{
+    if(!id.equals(currentId))return;
+    POLICY.suppress(segment.start);SkipStats.undone(from,clampedTarget);
+    seek(player,id,Math.max(0,from-100),duration,segment,from,false);
+    showChip("report:"+id,I18n.t("Это не реклама · Сообщить","Not an ad · Report"),
+     ()->AdReport.confirm(recoverActivity(),"false_ad",id,from),5500);
+   },4000);}
   }catch(Throwable t){status=I18n.t("Не удалось перемотать этот ролик","Could not seek this video");android.util.Log.w("AISkip","Seek failed: "+t.getClass().getSimpleName());}
  }
  static void showChip(String tag,String text,Runnable action,long timeout){
   Activity a=recoverActivity();if(a==null||a.isFinishing())return;if(tag.equals(chipTag))return;hideChip();
   try{FrameLayout root=a.findViewById(android.R.id.content);if(root==null)return;TextView v=new TextView(a);chip=v;chipTag=tag;v.setText(text);v.setTextColor(Color.WHITE);v.setTextSize(14);v.setGravity(Gravity.CENTER);v.setPadding(dp(a,16),dp(a,10),dp(a,16),dp(a,10));GradientDrawable bg=new GradientDrawable();bg.setColor(0xED242424);bg.setCornerRadius(dp(a,18));v.setBackground(bg);v.setElevation(dp(a,8));v.setOnClickListener(x->{hideChip();action.run();});FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);lp.topMargin=dp(a,100);root.addView(v,lp);MAIN.postDelayed(()->{if(chip==v)hideChip();},timeout);}catch(Throwable ignored){}
  }
+ static String pauseAsked="";
+ /** No progress tick for 1.6 s means the video is paused: offer a one-tap missed-ad report, once per video. */
+ static final Runnable PAUSE=()->{try{String id=currentId;if(id==null||id.equals(pauseAsked)||!chipTag.isEmpty()||!prefs.getBoolean("report_chip",true))return;if(SystemClock.elapsedRealtime()-lastPositionAt<1500)return;pauseAsked=id;long pos=lastPosition;
+  showChip("report:"+id,I18n.t("Тут реклама? Сообщить","Ad here? Report"),()->{Activity a=recoverActivity();if(a!=null)AdReport.confirm(a,"missed_ad",id,pos);},5000);}catch(Throwable ignored){}};
  static void hideChip(){if(chip!=null&&chip.getParent() instanceof ViewGroup)((ViewGroup)chip.getParent()).removeView(chip);chip=null;chipTag="";}
  static int dp(Context c,float n){return (int)(n*c.getResources().getDisplayMetrics().density+.5f);}
  static Object getAweme(Object player){
   if(player==null)return null;
   for(String name:new String[]{"LLJJLIIIJLLLLLLLZ","LLJJIJI","LJJIJ"})try{Object a=call(player,name);if(a!=null)return a;}catch(Exception ignored){}
   return null;
+ }
+ // Class.getMethods() builds and sorts a large array on ART. Never do that on each progress tick.
+ private static final java.util.concurrent.ConcurrentHashMap<Class<?>,java.util.concurrent.ConcurrentHashMap<String,Method>> getters=new java.util.concurrent.ConcurrentHashMap<>();
+ static Object call(Object o,String name)throws Exception{
+  if(o==null)return null;
+  Class<?> type=o.getClass();
+  java.util.concurrent.ConcurrentHashMap<String,Method> methods=getters.get(type);
+  if(methods==null){
+   methods=new java.util.concurrent.ConcurrentHashMap<>();
+   java.util.concurrent.ConcurrentHashMap<String,Method> prior=getters.putIfAbsent(type,methods);
+   if(prior!=null)methods=prior;
+  }
+  Method m=methods.get(name);
+  if(m==null){m=type.getMethod(name);m.setAccessible(true);methods.put(name,m);}
+  return m.invoke(o);
  }
  static Object call(Object o,String name,Object...args)throws Exception{if(o==null)return null;for(Method m:o.getClass().getMethods())if(m.getName().equals(name)&&m.getParameterTypes().length==args.length){m.setAccessible(true);return m.invoke(o,args);}throw new NoSuchMethodException(name);}
  static Object field(Object o,String name)throws Exception{for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass())try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(NoSuchFieldException ignored){}throw new NoSuchFieldException(name);}

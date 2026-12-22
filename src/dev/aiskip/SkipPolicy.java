@@ -39,7 +39,14 @@ public final class SkipPolicy {
  }
  /** "Skip every ad" mode: confident marks (cloud markable or local speech/OCR) become automatic even without a second boundary pass. */
  public static Segment[] aggressive(Segment[] segments){if(segments==null)return new Segment[0];Segment[] out=new Segment[segments.length];for(int i=0;i<segments.length;i++){Segment s=segments[i];out[i]=!s.clear&&s.confidence>=AGGRESSIVE_MIN&&s.confidence<=1?new Segment(s.start,s.end,Math.max(.9,s.confidence),true,s.evidence):s;}return out;}
- static final double AGGRESSIVE_MIN=.78;
+ static final double AGGRESSIVE_MIN=.78,STANDING=.72;
+ /** Banners that hang over the clip for a large part of it (server promo above a stream, sponsor strip under the news):
+  *  cutting them would cut the video itself, so they never skip on their own; the manual button stays. */
+ public static boolean standing(int count,long total,long duration){return total>=20000&&(count>=4||total*4>=duration);}
+ public static Segment[] standing(Segment[] banners,long duration){
+  long total=0;for(Segment s:banners)total+=s.end-s.start;if(!standing(banners.length,total,duration))return banners;
+  Segment[] out=new Segment[banners.length];for(int i=0;i<out.length;i++){Segment s=banners[i];out[i]=new Segment(s.start,s.end,Math.min(STANDING,s.confidence),false,s.evidence);}return out;
+ }
  public synchronized Segment manual(long position,long duration,Segment[] segments){
   for(Segment s:segments)if(s.valid(duration)&&s.confidence>=.7&&!consumed.contains(s.start)&&position>=s.start&&position<s.end-700)return s;
   return null;

@@ -31,9 +31,11 @@ public final class LocalEvidence {
  private static final java.util.Set<String> NOT_A_NAME=new java.util.HashSet<>(java.util.Arrays.asList("ЛУЧШИЙ","БЕСПЛАТНЫЙ","ОБЫЧНЫЙ","ЛЮБОЙ","ЭТОТ","ТВОЙ","СВОЙ","МОЙ","ЧЕРЕЗ","НУЖЕН","ВКЛЮЧИ","ВКЛЮЧИЛ","ВКЛЮЧАЙ","ВЫКЛЮЧИ","БЕЗ","FREE","BEST","YOUR","WITH","FAST","ТОП","НОВЫЙ","ПЛАТНЫЙ","КАКОЙ","ТАКОЙ","ПРОСТО","ДАЖЕ","ПРОСТОЙ","ТАКОЕ","ЗАЧЕМ","ПОЧЕМУ","ВКЛЮЧЕННЫЙ","ВКЛЮЧЁННЫЙ","ХОРОШИЙ"));
  /** A word in capitals right before "VPN" on an overlay that popped up is a product logo ("MUMU VPN", OCR-garbled "МУМО VPN"). */
  static boolean logoVpn(String text){java.util.regex.Matcher m=LOGO_VPN.matcher(text);while(m.find())if(!NOT_A_NAME.contains(m.group(1)))return true;return false;}
+ /** The address alone is the whole pitch of a case, skin or betting site ("bee-case.gg"). */
+ static final java.util.regex.Pattern JUNK_DOMAIN=java.util.regex.Pattern.compile("(?iu)(?<![a-z0-9])(?!showcase|alphabet)[a-z0-9-]*(?:case|drop|skin|casino|slots|upgrade|(?:bet(?![a-z])))[a-z0-9-]*\\s?[.,]\\s?(?:gg|com|ru|net|org|pro|io|bet|win|fun|top|xyz|site|online)(?![a-z])");
  public static boolean overlayOffer(String text){
   if(text==null||text.trim().length()<5)return false;
-  if(known(text,true))return true;
+  if(known(text,true)||JUNK_DOMAIN.matcher(text).find())return true;
   String low=Normalizer.normalize(text,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT),s=compact(text);
   boolean money=PRICE.matcher(low).find()||s.contains("рубл")||s.contains("деньг")||s.contains("бонус")||s.contains("кэшб")||s.contains("кешб")||s.contains("скидк")||s.contains("промокод")||s.contains("бесплатн")||s.contains("cashback")||s.contains("bonus");
   boolean take=s.contains("забер")||s.contains("забрат")||s.contains("забир")||s.contains("получи")||s.contains("получа")||s.contains("выигр")||s.contains("вывод")||s.contains("заработ")||s.contains("дарим")||s.contains("claim");

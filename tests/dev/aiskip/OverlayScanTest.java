@@ -66,7 +66,7 @@ public final class OverlayScanTest {
   long now=1800000000L;check(LikeGuard.ask(1,0,false,now-40*86400L,now,30)&&!LikeGuard.ask(0,0,false,now-400*86400L,now,30)&&LikeGuard.ask(0,0,true,now-31*86400L,now,30)&&!LikeGuard.ask(2,1,false,now-5*86400L,now,30)&&"тест".equals(Notes.clean("  тест\n"))&&Notes.clean(new String(new char[99]).replace((char)0,(char)120)).length()==Notes.MAX,"like guard rule and note cleaning");
   check(ChatLock.valid("1234")&&!ChatLock.valid("12a4")&&!ChatLock.valid("123")&&ChatLock.hash("s","1234").equals(ChatLock.hash("s","1234"))&&!ChatLock.hash("s","1234").equals(ChatLock.hash("t","1234"))&&ChatLock.locked(10000000L)==(ChatLock.unlockedAt==0||true),"chat lock pin rules");
   {long me=1,h=3600000L;java.util.List<long[]> m=new java.util.ArrayList<>();m.add(new long[]{1,0});m.add(new long[]{2,60000});m.add(new long[]{1,180000});m.add(new long[]{2,10*h});ChatStats.Result r=ChatStats.compute(m,me);check(r.mine==2&&r.theirs==2&&r.starts==2&&r.startedByMe==1&&r.myReplies==1&&r.myReplySum==120000&&r.theirReplies==1&&r.theirReplySum==60000&&"@a".equals(ChatStats.partner("0:1:5000:9000",9000,java.util.Collections.singletonMap(5000L,"@a"))),"chat stats");}
-  check("hi".equals(ChatExport.label(7,"{\"text\":\"hi\",\"aweType\":700}"))&&ChatExport.esc("<a&\"").equals("&lt;a&amp;&quot;")&&ChatExport.label(17,"").startsWith("[")&&ChatExport.CONV.matcher("x 0:1:12:34 y").find(),"chat export");
+  check("hi".equals(ChatExport.label(7,"{\"text\":\"hi\",\"aweType\":700}"))&&ChatFiles.esc("<a&\"").equals("&lt;a&amp;&quot;")&&ChatExport.label(17,"").startsWith("[")&&ChatExport.CONV.matcher("x 0:1:12:34 y").find(),"chat export");
   I18n.testOverride=null;
   System.out.println("PASS: "+checks+" overlay detector checks");
  }

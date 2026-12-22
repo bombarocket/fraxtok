@@ -11,7 +11,8 @@ public final class I18n {
   if(fixed!=null)return fixed;
   String lang=systemLanguage();
   if(lang==null||lang.isEmpty())lang=Locale.getDefault().getLanguage();
-  return "ru".equalsIgnoreCase(lang);
+  // The base mod has no Ukrainian or other CIS translations and shows Russian there, so match it.
+  return lang!=null&&java.util.Arrays.asList("ru","uk","be","kk","ky","uz","tg","hy","az","ka").contains(lang.toLowerCase(Locale.ROOT));
  }
 
  public static String t(String ru,String en){

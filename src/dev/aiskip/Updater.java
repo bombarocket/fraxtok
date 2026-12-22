@@ -10,8 +10,8 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=37;
- static final String MOD_VERSION="v37";
+ static final int MOD_BUILD=38;
+ static final String MOD_VERSION="v38";
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
  static volatile boolean checking;
  static volatile Info pending;
@@ -35,6 +35,9 @@ final class Updater {
   Matcher m=Pattern.compile("\""+key+"\"\\s*:\\s*([0-9]+)").matcher(raw);
   return m.find()?Integer.parseInt(m.group(1)):0;
  }
+
+ /** The support page from version.json. Only Telegram links are accepted, so a changed file cannot send people elsewhere. */
+ static String supportUrl(String raw){if(raw==null)return "";String u=jsonString(raw,"supportUrl");return u.matches("https://t\\.me/[A-Za-z0-9_]{4,64}(/[0-9]{1,9})?")?u:"";}
 
  static Info parse(String raw,int currentBuild){
   if(raw==null||raw.trim().isEmpty())return null;
@@ -72,6 +75,7 @@ final class Updater {
     if(code!=200){android.util.Log.w("AISkipUpdater","Check HTTP="+code);if(manual)toast(I18n.t("Сервер обновлений недоступен (HTTP "+code+")","Update server unavailable (HTTP "+code+")"));return;}
     String body=Engine.read(c.getInputStream(),32*1024);
     Bridge.prefs.edit().putLong("last_update_check",System.currentTimeMillis()).apply();
+    Support.remember(supportUrl(body));
     Info info=parse(body,MOD_BUILD);Bridge.prefs.edit().putBoolean("update_required",info!=null&&info.required).apply();
     if(info==null){pending=null;Activity act=Bridge.recoverActivity();android.util.Log.i("AISkipUpdater","Up to date current="+MOD_BUILD+" activity="+(act==null?"null":act.getClass().getSimpleName()));if(manual)toast(I18n.t("Установлена последняя версия ("+MOD_VERSION+")","Up to date ("+MOD_VERSION+")"));return;}
     android.util.Log.i("AISkipUpdater","Update available current="+MOD_BUILD+" remote="+info.build+" version="+info.version);
@@ -90,9 +94,40 @@ final class Updater {
   t.start();
  }
 
+ static final String SEEN="release_notes_build";
+ static boolean shouldShowNotes(int seen,int build){return seen>0&&seen<build;}
+ static void initNotes(){
+  if(!Bridge.prefs.contains(SEEN)){
+   // v37 and older already set this migration flag. Fresh installs start at the current build.
+   int prior=Bridge.prefs.contains("local_v24")?MOD_BUILD-1:MOD_BUILD;
+   Bridge.prefs.edit().putInt(SEEN,prior).apply();
+  }
+ }
+ static Dialog notes;
+ static boolean showNotes(Activity a,boolean manual){
+  if(notes!=null&&notes.isShowing())return true;
+  if(!manual&&!shouldShowNotes(Bridge.prefs.getInt(SEEN,MOD_BUILD),MOD_BUILD))return false;
+  try{
+   notes=WhatsNew.create(a);
+   notes.setOnDismissListener(d->{if(notes==d)notes=null;});
+   notes.show();
+   Bridge.prefs.edit().putInt(SEEN,MOD_BUILD).apply();
+   return true;
+  }catch(RuntimeException e){notes=null;return false;}
+ }
+
  static void onResume(Activity a){
   Info info=pending;
-  if(info!=null&&a!=null&&!a.isFinishing())prompt(a,info,false);
+  if(info!=null&&a!=null&&!a.isFinishing()){prompt(a,info,false);return;}
+  if(!readyActivity(a)||Bridge.prefs==null||Bridge.prefs.getBoolean("update_required",false))return;
+  if(showing!=null&&showing.isShowing())return;
+  if(shouldShowNotes(Bridge.prefs.getInt(SEEN,MOD_BUILD),MOD_BUILD)){
+   // Let the current activity draw before attaching the dialog.
+   Bridge.MAIN.postDelayed(()->{
+    if(Bridge.activity.get()==a&&readyActivity(a)&&pending==null&&!Bridge.prefs.getBoolean("update_required",false)
+      &&(showing==null||!showing.isShowing()))showNotes(a,false);
+   },1200);
+  }else if(notes==null||!notes.isShowing())Support.maybeAsk(a);
  }
 
  private static boolean readyActivity(Activity a){
@@ -108,6 +143,7 @@ final class Updater {
   if(!manual&&!info.required&&shownBuild==info.build)return;
   AlertDialog open=showing;if(open!=null&&open.isShowing())return;
   try{
+   if(notes!=null&&notes.isShowing())notes.dismiss();
    String msg=(info.required?I18n.t("Эта версия мода больше не поддерживается. Чтобы TikTok работал дальше, установи обновление.\n\n","This mod version is no longer supported. Install the update to keep using TikTok.\n\n"):"")+(info.notes.isEmpty()?I18n.t("Доступна новая сборка мода.","A new mod build is available."):info.notes)+"\n\n"+I18n.t("Текущая версия: "+MOD_VERSION+" → Новая: "+info.version,"Current: "+MOD_VERSION+" → New: "+info.version);
    AlertDialog.Builder b=new AlertDialog.Builder(a)
     .setTitle((info.required?I18n.t("Нужно обновить "+Brand.NAME+" ","Update required: "+Brand.NAME+" "):I18n.t("Обновление "+Brand.NAME+" ",Brand.NAME+" Update "))+info.version)

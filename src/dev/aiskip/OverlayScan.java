@@ -107,7 +107,7 @@ final class OverlayScan {
    open.clear();
    android.util.Log.i("AISkipLocal","Overlay scan frames="+stats.frames+" ocr="+stats.ocrMatches+"/"+ocrRuns[0]+" ms="+(SystemClock.elapsedRealtime()-began)+" dropped="+stats.dropped+" gridMs="+stats.decodeMs+" ocrMs="+stats.ocrMs+" found="+found.size());
    Collections.sort(found,(a,b)->Long.compare(a.start,b.start));
-   return found.toArray(new SkipPolicy.Segment[0]);
+   return SkipPolicy.standing(found.toArray(new SkipPolicy.Segment[0]),duration);
   }finally{
    for(Cluster c:open)c.recycle();
    if(decoder!=null){try{if(running)decoder.stop();}catch(Exception ignored){}decoder.release();}
@@ -160,12 +160,12 @@ final class OverlayScan {
   stats.ocrMatches++;
   SkipPolicy.Segment segment=new SkipPolicy.Segment(start,end,hits>=1?.96:.9,automatic,evidence);
   if(!segment.valid(duration))return;
-  found.add(segment);List<SkipPolicy.Segment> sorted=new ArrayList<>(found);Collections.sort(sorted,(x,y)->Long.compare(x.start,y.start));control.found(sorted.toArray(new SkipPolicy.Segment[0]));
+  found.add(segment);List<SkipPolicy.Segment> sorted=new ArrayList<>(found);Collections.sort(sorted,(x,y)->Long.compare(x.start,y.start));control.found(SkipPolicy.standing(sorted.toArray(new SkipPolicy.Segment[0]),duration));
  }
 
  static final int OCR_BUDGET=45;
  static int letters(String s){int n=0;for(int i=0;i<s.length();i++)if(Character.isLetter(s.charAt(i)))n++;return n;}
- private static final String[] HINTS={"vpn","впн","бот","bot","тг","telegram","телеграм","ozon","wildberr","руб","₽","забер","забр","клик","взял","перех","скач","промо","бонус","@","ggsel","http",".ru",".com","скидк","бесплат","ссылк","подар","деньг"};
+ private static final String[] HINTS={"vpn","впн","бот","bot","тг","telegram","телеграм","ozon","wildberr","руб","₽","забер","забр","клик","взял","перех","скач","промо","бонус","@","ggsel","http",".ru",".com","скидк","бесплат","ссылк","подар","деньг",".gg","case","кейс","дроп","улучш"};
  static boolean hint(String s){String low=s.toLowerCase(Locale.ROOT);for(String h:HINTS)if(low.contains(h))return true;return false;}
 
  static int clamp(double v){return v<0?0:v>255?255:(int)v;}

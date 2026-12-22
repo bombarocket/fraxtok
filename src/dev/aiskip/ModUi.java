@@ -16,6 +16,7 @@ import java.util.function.Consumer;
 
 final class ModUi {
  static final String TAG="ai-skip-settings-entry";
+ static Activity rebuilt;
  static void attach(Activity a){
   if(a.getClass().getName().equals("com.ss.android.ugc.aweme.setting.ui.SettingContainerActivity")){settingsEntry(a);return;}
   if(a.getClass().getName().equals("Z.t5")){Brand.cleanSettings(a);return;}
@@ -31,7 +32,13 @@ final class ModUi {
    card.addView(row(theme,"ic_live",I18n.t("Автопропуск рекламы","AI Ad Skipper"),value,()->page(a,theme)));
    TextView privValue=new TextView(a);privValue.setText(ChatLock.enabled()?I18n.t("PIN включён","PIN on"):"");
    card.addView(row(theme,"ic_hideonline",I18n.t("Приватность и чаты","Privacy & chats"),privValue,()->privacyPage(a,theme)));
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=Bridge.dp(a,10);body.addView(card,1,lp);
+   TextView feedValue=new TextView(a);feedValue.setText(FeedFilters.active()?I18n.t("Фильтры включены","Filters on"):"");
+   card.addView(row(theme,"ic_viewers_off",I18n.t("Фильтры ленты","Feed filters"),feedValue,()->feedPage(a,theme)));
+   card.addView(row(theme,"ic_star",I18n.t("Что нового","What’s new"),value(a,Updater.MOD_VERSION),()->Updater.showNotes(a,true)));
+   if(Support.available())card.addView(row(theme,"ic_like",I18n.t("Поддержать FraxTok","Support FraxTok"),null,()->Support.open(a)));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=Bridge.dp(a,8);body.addView(card,1,lp);
+   // The base mod tints its icons once its theme has loaded; a card built before that keeps grey icons. Rebuild once.
+   if(rebuilt!=a){rebuilt=a;Bridge.MAIN.postDelayed(()->{try{View old=body.findViewWithTag(TAG);if(old!=null&&!a.isFinishing()){body.removeView(old);attach(a);}}catch(Throwable ignored){}},700);}
   }catch(Throwable t){android.util.Log.w("AISkip","Settings attach: "+t.getClass().getSimpleName());}
  }
  static void settingsEntry(Activity a){
@@ -56,7 +63,11 @@ final class ModUi {
  static View toggle(Activity a,Object theme,String text,String key,boolean defaultValue,String icon)throws Exception{
   Class<?> listener=Class.forName("Z.gi",true,theme.getClass().getClassLoader());
   Object proxy=java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(),new Class<?>[]{listener},(p,m,args)->{
-   if(m.getName().equals("a")){Bridge.prefs.edit().putBoolean(key,(Boolean)args[0]).apply();Bridge.changed();return null;}
+   if(m.getName().equals("a")){Bridge.prefs.edit().putBoolean(key,(Boolean)args[0]).apply();
+    if((ExactDisplay.DATES.equals(key)||ExactDisplay.COUNTS.equals(key))&&(Boolean)args[0]){
+     ClassLoader cl=a.getClassLoader();new Thread(()->ExactDisplay.install(cl),"FraxTok-display").start();
+    }
+    Bridge.changed();return null;}
    if(m.getName().equals("hashCode"))return System.identityHashCode(p);if(m.getName().equals("equals"))return p==args[0];return "AI skip option";
   });
   return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,text,icon,Bridge.prefs.getBoolean(key,defaultValue),proxy);
@@ -65,6 +76,32 @@ final class ModUi {
  static void note(Activity a,Object theme,LinearLayout body,String text){TextView t=new TextView(a);t.setText(text);t.setTextSize(13);t.setTextColor(0xFF858585);t.setPadding(Bridge.dp(a,16),Bridge.dp(a,8),Bridge.dp(a,16),Bridge.dp(a,8));t.setLineSpacing(Bridge.dp(a,2),1);body.addView(t);}
  static TextView value(Activity a,String text){TextView v=new TextView(a);v.setText(text);return v;}
  static void page(Activity a,Object theme){openPage(a,theme,I18n.t("Автопропуск рекламы","AI Ad Skipper"),body->adSkip(a,theme,body));}
+ static void feedPage(Activity a,Object theme){openPage(a,theme,I18n.t("Лента","Feed"),body->feed(a,theme,body));}
+ static void feed(Activity a,Object theme,LinearLayout body){try{
+  heading(a,theme,body,I18n.t("Что скрывать","Hide from feed"));LinearLayout card=card(theme);body.addView(card);
+  card.addView(toggle(a,theme,I18n.t("Видео «Сгенерировано ИИ»","AI-generated videos"),FeedFilters.HIDE_AI,false,"ic_viewers_off"));
+  TextView min=value(a,seconds(Bridge.prefs.getInt(FeedFilters.MIN,0)));
+  card.addView(row(theme,"ic_clock",I18n.t("Короче чем","Shorter than"),min,()->lengthSheet(a,theme,FeedFilters.MIN,new int[]{0,5,10,15,30},min)));
+  TextView max=value(a,seconds(Bridge.prefs.getInt(FeedFilters.MAX,0)));
+  card.addView(row(theme,"ic_clock",I18n.t("Длиннее чем","Longer than"),max,()->lengthSheet(a,theme,FeedFilters.MAX,new int[]{0,60,180,300,600},max)));
+  TextView count=value(a,String.valueOf(FeedFilters.authors().size()));
+  card.addView(row(theme,"ic_eye_closed",I18n.t("Скрытые авторы","Hidden authors"),count,()->authorsSheet(a,theme,count)));
+  heading(a,theme,body,I18n.t("Отображение","Display"));LinearLayout display=card(theme);body.addView(display);
+  display.addView(toggle(a,theme,I18n.t("Точные числа","Full counts"),ExactDisplay.COUNTS,false,"ic_settings"));
+  display.addView(toggle(a,theme,I18n.t("Дата и время публикации","Publication date and time"),ExactDisplay.DATES,false,"ic_clock"));
+  note(a,theme,body,I18n.t("Числа и даты изменятся при следующей загрузке роликов и комментариев. Время местное.","Counts and dates update when videos and comments reload. Times are local."));
+  note(a,theme,body,I18n.t("ИИ-видео скрываются по пометке самого TikTok: если автор её не поставил и TikTok не распознал, видео останется. Скрытый автор не блокируется и ничего не узнаёт. Видео FraxTok не скрываются.","AI videos are hidden by TikTok's own label. A hidden author is not blocked and is not notified."));
+ }catch(Throwable t){android.util.Log.w("AISkip","Feed page: "+t.getClass().getSimpleName());}}
+ static String seconds(int s){return s<=0?I18n.t("Не скрывать","Off"):s<60?s+I18n.t(" с"," s"):(s/60)+I18n.t(" мин"," min");}
+ static void lengthSheet(Activity a,Object theme,String key,int[] options,TextView value){try{Object s=sheet(a,I18n.t("Длина видео","Video length"),I18n.t("Видео за этой границей не попадут в ленту.","Videos past this limit are dropped from the feed."));
+  for(int n:options)sheetContent(s).addView(row(theme,"ic_clock",seconds(n),null,()->{Bridge.prefs.edit().putInt(key,n).apply();value.setText(seconds(n));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));showSheet(s);}catch(Throwable ignored){}}
+ static void authorsSheet(Activity a,Object theme,TextView count){
+  try{Object s=sheet(a,I18n.t("Скрытые авторы","Hidden authors"),I18n.t("Нажми на автора, чтобы вернуть его в ленту.","Tap an author to show them again."));LinearLayout body=sheetContent(s);
+   EditText handle=new EditText(a);handle.setSingleLine(true);handle.setTextColor(textColor(theme));handle.setHint("@nick");body.addView(handle,new LinearLayout.LayoutParams(-1,-2));
+   for(String h:new java.util.TreeSet<>(FeedFilters.authors()))body.addView(row(theme,"ic_eye_closed","@"+h,null,()->{FeedFilters.hideAuthor(h,false);count.setText(String.valueOf(FeedFilters.authors().size()));try{sheetDialog(s).dismiss();}catch(Exception ignored){}}));
+   Bridge.method(s.getClass(),"a",CharSequence.class,Runnable.class).invoke(s,I18n.t("Скрыть","Hide"),(Runnable)()->{String h=handle.getText().toString().trim();if(Badges.handleOf(h.startsWith("@")?h:"@"+h)==null){Toast.makeText(a,I18n.t("Неверный @ник","Invalid @handle"),Toast.LENGTH_SHORT).show();return;}FeedFilters.hideAuthor(h,true);count.setText(String.valueOf(FeedFilters.authors().size()));try{sheetDialog(s).dismiss();}catch(Exception ignored){}});showSheet(s);
+  }catch(Throwable ignored){}
+ }
  static void privacyPage(Activity a,Object theme){openPage(a,theme,I18n.t("Приватность и чаты","Privacy & chats"),body->privacy(a,theme,body));}
  static Dialog current;
  static void openPage(Activity a,Object theme,String title,Consumer<LinearLayout> content){
@@ -135,9 +172,25 @@ final class ModUi {
   if(!Providers.external()&&Providers.key().isEmpty()){Toast.makeText(a,I18n.t("Сначала добавь ключ API","Add an API key first"),Toast.LENGTH_SHORT).show();return;}
   ModelCatalog.refresh(true);Toast.makeText(a,I18n.t("Проверяем ключ и модели без пробной генерации","Testing key & refreshing model list"),Toast.LENGTH_SHORT).show();
  }
- static void adSkip(Activity a,Object theme,LinearLayout body){Dialog dialog=current;try{
-     LinearLayout main=card(theme);body.addView(main);
+ static void adSkip(Activity a,Object theme,LinearLayout body){adSkip(a,theme,body,false);}
+ static void adSkip(Activity a,Object theme,LinearLayout body,boolean adv){Dialog dialog=current;try{
+     LinearLayout sink=adv?body:new LinearLayout(a);
+     if(!adv){
+      LinearLayout top=card(theme);body.addView(top);
+      top.addView(toggle(a,theme,I18n.t("Включить анализ рекламы","Enable ad analysis"),"enabled",true));
+      top.addView(toggle(a,theme,I18n.t("Пропускать автоматически","Auto-skip ads"),"auto",true));
+      top.addView(toggle(a,theme,I18n.t("Отмечать рекламу на шкале","Show ad markers on timeline"),"marks",true));
+      top.addView(toggle(a,theme,I18n.t("Кнопка «Сообщить» на паузе","«Report» button on pause"),"report_chip",true));
+      top.addView(row(theme,"ic_settings",I18n.t("Все настройки","All settings"),null,()->openPage(a,theme,I18n.t("Все настройки","All settings"),b->adSkip(a,theme,b,true))));
+      note(a,theme,body,I18n.t("Мод не нашёл рекламу? Поставь видео на паузу на рекламе: внизу появится кнопка «Тут реклама? Сообщить».","Missed an ad? Pause the video on it and tap «Report»."));
+      heading(a,theme,body,I18n.t("Статистика","Statistics"));LinearLayout st=card(theme);body.addView(st);
+      st.addView(row(theme,"ic_ads",I18n.t("Пропущено реклам","Ads skipped"),value(a,String.valueOf(SkipStats.skips())),()->{}));
+      st.addView(row(theme,"ic_clock",I18n.t("Сэкономлено времени","Time saved"),value(a,SkipStats.duration(SkipStats.savedMs(),I18n.ru())),()->{}));
+      st.addView(row(theme,"ic_share",I18n.t("Поделиться","Share"),null,()->SkipStats.share(a)));
+     }
+     LinearLayout main=card(theme);sink.addView(main);
      main.addView(toggle(a,theme,I18n.t("Включить анализ рекламы","Enable ad analysis"),"enabled",true));
+     main.addView(row(theme,"ic_live",I18n.t("Тут реклама, мод не нашёл","Report a missed ad"),null,()->AdReport.missed(a)));
      main.addView(toggle(a,theme,I18n.t("Пропускать автоматически","Auto-skip verified ads"),"auto",true));
      main.addView(toggle(a,theme,I18n.t("Пропускать всю найденную рекламу (агрессивно)","Skip every detected ad (aggressive)"),"skip_all",true));
      main.addView(toggle(a,theme,I18n.t("Уточнять границы вставок","Refine banner & pitch boundaries"),"precise",true));
@@ -148,111 +201,111 @@ final class ModUi {
      main.addView(toggle(a,theme,I18n.t("Показывать ошибки анализа","Show analysis error chips"),"error_messages",true));
      main.addView(toggle(a,theme,I18n.t("Проверять обновления мода","Check for mod updates"),"auto_update_check",true));
      main.addView(toggle(a,theme,I18n.t("Анонимная статистика (раз в день, без данных)","Anonymous usage count (once a day, no data)"),"anon_stats",true));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Для коротких рекламных баннеров уточняется появление и исчезновение картинки, включая её анимацию. Название бренда или логотип на одежде сами по себе больше не считаются рекламным предложением. Старые отметки с неподтверждёнными границами остаются ручными до новой проверки.",
       "Short animated sponsor banners are aligned to their exact entrance and exit frames. Bare brand names or clothing logos alone are ignored. Older unverified markers stay manual until re-scanned."
      ));
-     heading(a,theme,body,I18n.t("Батарея","Battery"));LinearLayout battery=card(theme);body.addView(battery);
+     heading(a,theme,sink,I18n.t("Батарея","Battery"));LinearLayout battery=card(theme);sink.addView(battery);
      battery.addView(toggle(a,theme,I18n.t("Экономия заряда","Battery saver"),"battery_saver",true,"ic_cp_battery"));
      TextView batteryLevel=value(a,Bridge.prefs.getInt("battery_saver_level",20)+"%");
      battery.addView(row(theme,"ic_settings",I18n.t("Включать при заряде","Turn on at"),batteryLevel,()->batteryLevel(a,theme,batteryLevel)));
-     note(a,theme,body,I18n.t("Когда заряд ниже порога и телефон не заряжается, мод ставит на паузу тяжёлую локальную проверку: распознавание баннеров, речь и анализ следующих видео. Уже найденная реклама пропускается как обычно. На зарядке всё включается само.","Below the threshold and not charging, heavy local checks pause: banner OCR, speech and analysing upcoming videos. Ads already found still skip. Everything resumes on its own while charging."));
-     heading(a,theme,body,I18n.t("Локальная проверка · эксперимент","On-device mode · experimental"));LinearLayout local=card(theme);body.addView(local);
+     note(a,theme,sink,I18n.t("Когда заряд ниже порога и телефон не заряжается, мод ставит на паузу тяжёлую локальную проверку: распознавание баннеров, речь и анализ следующих видео. Уже найденная реклама пропускается как обычно. На зарядке всё включается само.","Below the threshold and not charging, heavy local checks pause: banner OCR, speech and analysing upcoming videos. Ads already found still skip. Everything resumes on its own while charging."));
+     heading(a,theme,sink,I18n.t("Локальная проверка · эксперимент","On-device mode · experimental"));LinearLayout local=card(theme);sink.addView(local);
      local.addView(toggle(a,theme,I18n.t("Только локально: без API","Offline only: no API"),"local_speech",false));
      local.addView(toggle(a,theme,I18n.t("Локальный резерв при лимите облака","Offline fallback when quota limited"),"local_on_quota",true));
      local.addView(toggle(a,theme,I18n.t("Скрытые субтитры (Vosk) без авторских","Local speech captions (Vosk)"),"hidden_captions",true));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "По умолчанию основной режим — Gemini. При исчерпании квоты или недоступности облака включается локальный резерв для текущего ролика, без новых запросов ИИ. Ранее подтверждённые вставки берутся из кеша с автопропуском. Новые речевые отметки требуют кнопки: лёгкая модель пропускает часть рекламы. Резерв можно выключить.",
       "Gemini is the default engine. When cloud quota runs out or is unreachable, local fallback scans the current video without API requests. Previously verified breaks from cache auto-skip; new offline speech marks show a manual Skip button."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "В режиме «Только локально» Gemini и другие API не используются, облачных квот нет. Русская модель встроена. На мобильной сети сначала кеш, затем только связанный звук, если TikTok его предоставил; иначе загрузка видео с лимитом трафика. Локальный разбор расходует память и батарею. Ищет явные предложения, промокоды и призывы перейти/скачать. Названия и немые баннеры может пропустить. Жёлтые отметки и кнопка пропуска: точные границы речи автоматически не подтверждаются. Выключи этот режим, чтобы вернуть Gemini.",
       "In Offline-only mode, cloud APIs are disabled and no API quota is used. Uses the built-in Vosk Russian speech model directly on device (uses RAM/battery). Finds spoken offers, promo codes and CTAs, but may miss silent overlays or non-Russian speech. Turn off to return to Gemini."
      ));
      local.addView(toggle(a,theme,I18n.t("Проверять баннеры без API (OCR)","Scan banners offline (OCR)"),"local_visual",true));
      local.addView(toggle(a,theme,I18n.t("Автопропуск в локальном режиме","Auto-skip confident local ads"),"local_auto",true));
      local.addView(toggle(a,theme,I18n.t("Gemini после баннеров (при выключенной локальной речи)","Fallback to Gemini after banner scan"),"cloud_fallback",true));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Баннерный поиск отдельно экспериментальный: надёжность подтверждена только на знакомом баннере MUMU VPN. Остальные виды рекламы ещё требуют проверки. Используется только полный кеш плеера до 20 МиБ. Для рекламы в звуке служит режим речи выше; баннеры неизвестного вида могут быть пропущены. По умолчанию локальные отметки требуют ручного пропуска; автоматический режим экспериментальный. Неизвестные границы не расширяются на сюжет.",
       "Offline banner scan is experimental (verified on known MUMU/Natria templates) using player cache up to 20 MiB. Unknown overlays may be missed and default to manual Skip."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "На Wi-Fi включена полная проверка короткими фрагментами и подготовка следующего ролика. Это сокращает ожидание, но облачный ответ всё ещё может опоздать. На мобильной сети экономия включается автоматически, проверяется только текущий ролик. После пропуска можно нажать «Вернуть».",
       "On Wi-Fi, full multi-window scanning and 1-video prefetching run automatically. On mobile data, data-saver reduces payload and scans only the active video. Tap Undo anytime after a skip."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Быстрый анализ уменьшает время рассуждений модели. На Wi-Fi фрагменты до 8 МиБ отправляются прямо в запросе, без ожидания отдельной обработки файла; это увеличивает передаваемый объём примерно на треть. Уточнение границ и защита квоты сохраняются. Следующий ролик может готовиться после первого ответа Lite при достаточной квоте. Быстрый режим можно выключить для прежней экономии трафика.",
       "Fast analysis lowers model thinking latency and sends Wi-Fi clips up to 8 MiB inline to skip file upload polling (~33% more wire size, same quota protection). Disable if you prefer smaller uploads."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Расширенный поиск включён по умолчанию: ищет также короткие баннеры поверх сюжета и повторные вставки. Жёлтая отметка — вероятная реклама или ещё не подтверждённые границы; пропуск вручную. Зелёная — уверенно подтверждённая вставка с проверенными границами. При опровержении кандидата отметка убирается. Сам по себе расширенный поиск не запускает повторную проверку каждого пустого ролика; больше найденных кандидатов может потребовать больше уточнений и токенов.",
       "Extended recall is enabled by default to catch brief overlay banners and multiple ads per video. Amber marker = probable/unverified (manual skip); Green marker = verified boundaries (auto-skip)."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Для отметки требуется явное коммерческое предложение. Эдиты, логотипы и упоминания товаров сами по себе не считаются рекламой. Результат на большую часть ролика требует ручного пропуска. Доступные субтитры помогают сверять таймкоды со звуком и изображением.",
       "Requires an explicit commercial call-to-action or destination. Edits, bare logos and incidental brand mentions are ignored. Captions are used when available to align audio & frames."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Проверяются предложения любых сервисов, в том числе незнакомых: приложения, магазины, дропы, кейсы, апгрейдеры скинов, бонусы за регистрацию или депозит, подписки и реферальные предложения. Бренд не обязан быть в известном списке. Хештеги лишь усиливают внимание; для отметки требуется коммерческое предложение в самом ролике.",
       "Detects both major and unfamiliar sponsors: VPNs, apps, marketplaces, case/drop/skin sites, deposit bonuses, promo codes, Telegram bots and referrals."
      ));
-     heading(a,theme,body,I18n.t("Анализ","AI Provider"));LinearLayout config=card(theme);body.addView(config);
+     heading(a,theme,sink,I18n.t("Анализ","AI Provider"));LinearLayout config=card(theme);sink.addView(config);
      config.addView(row(theme,"ic_live",I18n.t("Сервис AI","AI provider"),value(a,Providers.label()),()->providers(a,theme,dialog)));
      TextView model=value(a,modelLabel(Providers.model()));
      config.addView(row(theme,"ic_live",I18n.t("Бесплатная модель","Free model"),model,()->models(a,theme,model)));
      TextView ahead=value(a,String.valueOf(Math.min(1,Bridge.prefs.getInt("ahead",1))));
      config.addView(row(theme,"ic_autotease",I18n.t("Роликов наперёд","Prefetch ahead"),ahead,()->ahead(a,theme,ahead)));
-     TextView key=value(a,Providers.key().isEmpty()?I18n.t("Не задан","Not set"):I18n.t("Настроен","Configured"));
-     config.addView(row(theme,"ic_settings",I18n.t("Ключ API","API key"),key,()->key(a,theme,key)));
+     TextView key=value(a,Providers.key().isEmpty()?I18n.t("Без ключа","None"):I18n.t("Настроен","Configured"));
+     config.addView(row(theme,"ic_settings",I18n.t("Ключ API — точнее, не обязателен","API key — optional, more accurate"),key,()->key(a,theme,key)));
      config.addView(row(theme,"ic_restart",I18n.t("Проверить модели и подключение","Test key & refresh models"),null,()->ping(a)));
      config.addView(toggle(a,theme,I18n.t("Автоматически выбирать модель","Auto-rotate free models"),"fallback",true));
      config.addView(toggle(a,theme,I18n.t("Беречь квоту: меньше проверок наперёд","Save quota: reduce prefetching"),"save_requests",true));
      TextView cap=value(a,String.valueOf(Bridge.prefs.getInt("daily_cap",200)));
      config.addView(row(theme,"ic_settings",I18n.t("Запросов в сутки на мобильной сети","Daily mobile API limit"),cap,()->dailyCap(a,theme,cap)));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Gemini: только Lite и Flash с ненулевой бесплатной квотой на твоём скриншоте. Pro, Image и TTS исключены. Минутную квоту ожидаем, при исчерпании дневной выбираем доступный резерв. Пустой результат не перепроверяется. При экономии квоты подготовка наперёд допускается только для основной Lite: в быстром режиме после первого ответа при остатке больше 100 запросов, в обычном — после завершения текущего при остатке больше 50. Резервные модели с квотой 20 запросов не расходуются на подготовку наперёд.",
       "Gemini rotates strictly across free-tier Lite & Flash models. Per-minute limits wait; daily exhaustion fails over to fallback models automatically. Low-RPD fallback models never spend requests on prefetch."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Счётчики показывают расход этого устройства. Остаток общей квоты проекта Google через этот ключ не доступен; реальные ограничения учитываются по ответам сервера. Live использует другой интерфейс и не входит в автоматическое переключение.",
       "Counters reflect usage on this device only; actual Google project quota enforcement is tracked from server responses."
      ));
-     heading(a,theme,body,I18n.t("Трафик","Network & Traffic"));LinearLayout traffic=card(theme);body.addView(traffic);
+     heading(a,theme,sink,I18n.t("Трафик","Network & Traffic"));LinearLayout traffic=card(theme);sink.addView(traffic);
      traffic.addView(toggle(a,theme,I18n.t("Уменьшать расход трафика проверки","Reduce analysis traffic"),"save_traffic",true));
      traffic.addView(toggle(a,theme,I18n.t("Экономный формат на мобильной сети","Compact format on mobile data"),"mobile_compact",true));
      traffic.addView(toggle(a,theme,I18n.t("Экономный формат также на Wi-Fi","Compact format on Wi-Fi too"),"compact_wifi",false));
      traffic.addView(toggle(a,theme,I18n.t("Разрешить облачный анализ на мобильной сети","Allow cloud analysis on mobile data"),"cloud_on_metered",true));
      TextView mediaCap=value(a,Bridge.prefs.getInt("media_cap_mib",100)+I18n.t(" МиБ"," MiB"));
      traffic.addView(row(theme,"ic_settings",I18n.t("Мобильный трафик за сутки","Daily mobile traffic cap"),mediaCap,()->mediaCap(a,theme,mediaCap)));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "На Wi-Fi нет лимита медиатрафика. Защита минутной и дневной квоты API действует в любой сети. На мобильной сети автоматически снижаются частота кадров и трафик, отключается проверка наперёд и применяются выбранные лимиты.",
       "Wi-Fi has no media traffic cap; API rate & daily limits apply everywhere. Mobile data automatically lowers frame rate, disables prefetching and respects the caps above."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Экономный формат отправляет непрерывную звуковую дорожку и выбранные кадры вместо полного видео. На мобильной сети включён автоматически; Wi-Fi можно включить отдельно. Для источника используются связанные видео- и аудиопотоки того же ролика, когда они доступны; музыка из профиля не подставляется. Готовый кеш плеера повторно используется. Сам звук копируется без перекодирования.",
       "Compact mode extracts original audio + sampled frames instead of uploading raw video. Enabled on mobile data by default; reuses player cache when available."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Подготовка кадров требует времени устройства. На слабом декодере выборка может быть реже и пропустить очень короткий визуальный баннер; экономный формат можно отключить. Границы проверяются отдельно более частыми кадрами. При недостаточной точности остаётся ручная отметка. Лимит мобильного трафика действует: после его достижения новые проверки приостанавливаются, готовые отметки берутся из кеша.",
       "Frame sampling takes CPU time; disable Compact mode if brief visual banners are missed on slower decoders. Cached results continue to work even after reaching the mobile traffic limit."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Следующий ролик готовится после 3 секунд просмотра: сначала только начало; длинные ролики без готового кеша заранее не скачиваются. Скачанное хранится до 30 минут и 80 МиБ. При известной паузе всех моделей новая загрузка не начинается.",
       "Prefetch starts after 3s of watch time (max 80 MiB / 30 min cache). No media downloads start if every model is paused."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Лимит учитывает загрузку видео для анализа и отправляемые данные этого модуля. Трафик воспроизведения TikTok, заголовки соединений и небольшие служебные ответы сюда не входят. После пролистывания ненужная передача прекращается при следующем чтении или записи.",
       "Data cap tracks media fetched and uploaded by this skipper (excluding normal TikTok playback). In-flight transfers abort immediately on swipe."
      ));
-     note(a,theme,body,I18n.t(
+     note(a,theme,sink,I18n.t(
       "Звук и изображение отправляются выбранному сервису. У каждого сервиса отдельный ключ в закрытых настройках приложения. Переключение между сервисами только вручную. OpenRouter экспериментальный: нужен свой ключ; допускаются лишь модели :free с нулевой ценой, видео и звуком. Список не подтверждает качество распознавания.",
       "Media is sent only to your chosen provider using your private local key. OpenRouter is experimental: strictly allows :free multimodal models with zero pricing."
      ));
-     heading(a,theme,body,I18n.t("Статистика","Statistics"));LinearLayout skipStats=card(theme);body.addView(skipStats);
+     heading(a,theme,sink,I18n.t("Статистика","Statistics"));LinearLayout skipStats=card(theme);sink.addView(skipStats);
      skipStats.addView(row(theme,"ic_ads",I18n.t("Пропущено реклам","Ads skipped"),value(a,String.valueOf(SkipStats.skips())),()->{}));
      skipStats.addView(row(theme,"ic_clock",I18n.t("Сэкономлено времени","Time saved"),value(a,SkipStats.duration(SkipStats.savedMs(),I18n.ru())),()->{}));
      skipStats.addView(row(theme,"ic_share",I18n.t("Поделиться","Share"),null,()->SkipStats.share(a)));
-     heading(a,theme,body,I18n.t("Состояние","Status"));LinearLayout state=card(theme);body.addView(state);
+     heading(a,theme,sink,I18n.t("Состояние","Status"));LinearLayout state=card(theme);sink.addView(state);
      TextView status=new TextView(a);status.setTextSize(14);status.setTextColor(textColor(theme));status.setPadding(Bridge.dp(a,16),Bridge.dp(a,14),Bridge.dp(a,16),Bridge.dp(a,14));state.addView(status);
      Runnable updater=new Runnable(){public void run(){status.setText(Bridge.statusText()+"\n"+TrafficGuard.summary()+"\n"+I18n.t("Проверено: ","Analyzed: ")+Bridge.prefs.getInt("analyzed",0)+I18n.t(" · Пропущено: "," · Skipped: ")+Bridge.prefs.getInt("skips",0)+"\n"+I18n.t("Запросы API: ","API requests: ")+Budget.count()+(TrafficGuard.unmeteredWifi?I18n.t(" · Wi-Fi: без лимита медиатрафика"," · Wi-Fi: unlimited media traffic"):I18n.t(" · мобильных "," · mobile ")+Budget.mobileCount()+" / "+Bridge.prefs.getInt("daily_cap",200))+"\n"+ModelCatalog.summary()+"\n"+Engine.timingSummary()+(Experiments.lastExit().isEmpty()?"":"\n"+Experiments.lastExit())+(Bridge.prefs.getString("last_error","").isEmpty()?"":I18n.t("\nПоследняя ошибка: ","\nLast error: ")+Bridge.prefs.getString("last_error","")));if(dialog.isShowing())Bridge.MAIN.postDelayed(this,1000);}};Bridge.MAIN.postDelayed(updater,100);
      state.addView(row(theme,"ic_restart",I18n.t("Проверить обновления ("+Updater.MOD_VERSION+")","Check for updates ("+Updater.MOD_VERSION+")"),null,()->Updater.check(true)));

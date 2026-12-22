@@ -14,7 +14,7 @@ final class NativeFeed {
    Method method=filter;
    if(method==null){method=Class.forName("Z.a",true,loader).getMethod("a",List.class);filter=method;}
    Field items=response.getClass().getField("items");Object original=items.get(response);
-   if(original instanceof List){Object clean=method.invoke(null,original);if(clean!=original){items.set(response,clean);android.util.Log.i("AISkipNative","Original feed filter removed="+(((List<?>)original).size()-((List<?>)clean).size()));}}
+   if(original instanceof List){Object clean=method.invoke(null,original);if(clean instanceof List)clean=FeedFilters.apply((List<?>)clean);if(clean!=original){items.set(response,clean);android.util.Log.i("AISkipNative","Original feed filter removed="+(((List<?>)original).size()-((List<?>)clean).size()));}}
    Object settings=Class.forName("Z.ac",true,loader).getMethod("e").invoke(null);
    if(settings.getClass().getField("d").getBoolean(settings)){
     response.getClass().getField("preloadAds").set(response,Collections.emptyList());
