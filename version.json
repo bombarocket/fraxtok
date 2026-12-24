@@ -1,9 +1,9 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v39/FraxTok-47.9.3.apk",
-  "sha256": "C7EEC2A71A660164A081DD9722CC0024C5ACA456D50C6CAE723CF12F8781FEBD",
-  "build": 39,
-  "minBuild": 39,
-  "version": "v39",
-  "notes": "Починен экспорт переписки и вылет при запуске. Кнопка «Тут реклама?» больше не появляется в сообщениях. / Fixed chat export and a launch crash. The ad report button no longer shows up in messages.",
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v40/FraxTok-47.9.3.apk",
+  "sha256": "B83672BD3E4E93AE929C5F8052A80A341E925470A9C23FA987B0738CFC2116FA",
+  "build": 40,
+  "minBuild": 40,
+  "version": "v40",
+  "notes": "История просмотров с поиском, проверка подписчиков, картинка со сэкономленным временем. Реклама ggsel теперь находится. / Watch history with search, followers check, a picture of the time saved. ggsel ads are now detected.",
   "supportUrl": "https://t.me/fraxtok"
 }
