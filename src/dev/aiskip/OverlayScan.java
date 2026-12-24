@@ -146,8 +146,14 @@ final class OverlayScan {
   if(tess[0]==null)tess[0]=LocalVisual.ocr(context);
   StringBuilder all=new StringBuilder();int hits=0;
   // Latest snapshot first: an overlay that animates in is complete on the later ones.
-  for(int done=0,i=c.shots.size()-1;i>=0;i--,done++){Bitmap shot=c.shots.get(i);if(!control.active())throw new LocalVisual.Cancelled();long t0=SystemClock.elapsedRealtime();String text;try{tess[0].setImage(shot);text=tess[0].getUTF8Text();}finally{tess[0].clear();stats.ocrMs+=SystemClock.elapsedRealtime()-t0;ocrRuns[0]++;}
-   if(text==null)continue;all.append(text).append('\n');if(LocalEvidence.overlayOffer(text))hits++;
+  for(int done=0,i=c.shots.size()-1;i>=0;i--,done++){Bitmap shot=c.shots.get(i);if(!control.active())throw new LocalVisual.Cancelled();long t0=SystemClock.elapsedRealtime();String text;
+   try{
+    // Sticker lettering is unreadable in the full picture: near-black and near-white lettering is read on its own first, at a fifth of the cost.
+    StringBuilder read=new StringBuilder();
+    for(int pass=0;pass<3&&!LocalEvidence.overlayOffer(read.toString());pass++){Bitmap image=pass==2?shot:lettering(shot,pass==0);try{tess[0].setImage(image);String part=tess[0].getUTF8Text();if(part!=null)read.append(part).append('\n');}finally{tess[0].clear();if(image!=shot)image.recycle();}if(!control.active())throw new LocalVisual.Cancelled();}
+    text=read.toString();
+   }finally{stats.ocrMs+=SystemClock.elapsedRealtime()-t0;ocrRuns[0]++;}
+   all.append(text).append('\n');if(LocalEvidence.overlayOffer(text))hits++;
    if(hits>0)break;
    // OCR is the slow part on weak phones: past a budget only busy clusters or text that hints at an offer are read on
    String sofar=all.toString();boolean keep=hits>0||hint(sofar)||c.pops.size()>=3;
@@ -163,6 +169,14 @@ final class OverlayScan {
   found.add(segment);List<SkipPolicy.Segment> sorted=new ArrayList<>(found);Collections.sort(sorted,(x,y)->Long.compare(x.start,y.start));control.found(SkipPolicy.standing(sorted.toArray(new SkipPolicy.Segment[0]),duration));
  }
 
+ static final int LETTER_WIDTH=540;
+ static boolean letter(int rgb,boolean dark){int r=rgb>>16&255,g=rgb>>8&255,b=rgb&255;return dark?Math.max(r,Math.max(g,b))<70:Math.min(r,Math.min(g,b))>185;}
+ /** Black lettering on white: keeps only near-black (dark) or near-white pixels of the snapshot. */
+ static Bitmap lettering(Bitmap shot,boolean dark){
+  Bitmap small=Bitmap.createScaledBitmap(shot,LETTER_WIDTH,Math.max(1,shot.getHeight()*LETTER_WIDTH/shot.getWidth()),true);int w=small.getWidth(),h=small.getHeight();int[] px=new int[w*h];small.getPixels(px,0,w,0,0,w,h);if(small!=shot)small.recycle();
+  for(int i=0;i<px.length;i++)px[i]=letter(px[i],dark)?0xff000000:0xffffffff;
+  return Bitmap.createBitmap(px,w,h,Bitmap.Config.ARGB_8888);
+ }
  static final int OCR_BUDGET=45;
  static int letters(String s){int n=0;for(int i=0;i<s.length();i++)if(Character.isLetter(s.charAt(i)))n++;return n;}
  private static final String[] HINTS={"vpn","впн","бот","bot","тг","telegram","телеграм","ozon","wildberr","руб","₽","забер","забр","клик","взял","перех","скач","промо","бонус","@","ggsel","http",".ru",".com","скидк","бесплат","ссылк","подар","деньг",".gg","case","кейс","дроп","улучш"};

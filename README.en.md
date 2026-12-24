@@ -44,6 +44,13 @@ Detected ads are skipped automatically by default; tap "Undo" if a skip was wron
 
 Mod Settings → "Feed filters": hide videos labeled as AI-generated, shorter or longer than you want, or by chosen authors. Full counts and publication times are there too. If the filters would empty a whole page, the mod keeps it.
 
+## History and followers
+
+In the mod settings; both stay on the phone:
+
+- Watch history: search by caption words or handle, up to 5000 videos. Off until you turn it on.
+- Followers: who left the list since the last check and who doesn't follow back. Lists are requested from TikTok only when you tap "Check now", up to 3000 people. A person can also vanish without unfollowing, for example when the account is deleted.
+
 ## Ad reports
 
 If an ad was missed, pause on it and tap the report button. If a skip was wrong, tap "Undo", then "Not an ad". After you confirm, the project's Google Form receives the report type, video ID, second and build number. No usernames, chats or keys. Up to 10 reports a day.
@@ -60,7 +67,7 @@ In the mod settings, "Privacy & chats":
 - Ask before liking an old video of someone you know.
 - Block TikTok analytics (event log, screen time).
 - Visit counter in "Profile views", counted since v34.
-- Skip statistics: ads skipped and time saved.
+- Skip statistics: ads skipped and time saved, shared as a picture.
 - Battery saver: heavy analysis waits when the battery is low.
 - Streak renewal sends messages one by one with pauses.
 - Required updates: a too-old version asks to update; the APK downloads through the system downloader.

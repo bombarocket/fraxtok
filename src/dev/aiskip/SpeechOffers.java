@@ -136,6 +136,7 @@ final class SpeechOffers {
    int start=at;
    if(vpnPitch){for(int i=wideFrom;i<at;i++)if(has(words.get(i).text,"поэтому|стоит|советую|рекомендую|подключай\\p{L}*|подключ(?:ил|и)|обходит|белые|блокировк\\p{L}*|глушилк\\p{L}*")){start=i;break;}}
    else if(at>0&&anchor.start-words.get(at-1).end<.25&&has(words.get(at-1).text,"включи|скачай|забирай|используй|активируй|переходи|залетай|подключай|вводи|ищи|жми"))start=at-1;
+   if(serviceInvite)start=studyLead(words,start);
    int end=until;for(int i=at;i<=until;i++)if(i>at+3&&words.get(i).start-words.get(i-1).end>.6){end=i-1;break;}
    for(int i=at+3;i<=end;i++)if(has(words.get(i).text,"круто|ладно|значит|хорошо|короче")||i+1<=end&&has(join(words,i,i+1),"ну что|ну все|а теперь|так вот")){end=i-1;break;}
    double begin=words.get(start).start,finish=words.get(end).end;
@@ -145,6 +146,16 @@ final class SpeechOffers {
    if(!out.isEmpty()&&begin<=out.get(out.size()-1).end+.3){Mark previous=out.get(out.size()-1);out.set(out.size()-1,new Mark(previous.start,Math.max(previous.end,finish),previous.evidence,previous.strong||strong));}else out.add(mark);
   }
   return out;
+ }
+
+ /** "Завал по учёбе? … курсовые, дипломы, презентации, пиши боту": the ad starts at the study list, not at "пиши". */
+ static final String STUDY="курсов(?:ая|ые|ую|ых|ой)|диплом(?:ы|ов|ная|ные|ную)?|реферат\\p{L}*|презентаци\\p{L}*|учеб(?:а|е|у|ы|ой)|сесси(?:я|и|ю)|контрольн(?:ые|ую|ых)|лаб(?:ы|ораторн\\p{L}*)";
+ static int studyLead(List<Word> words,int start){
+  int first=start,hits=0;
+  for(int i=start-1;i>=0&&words.get(start).start-words.get(i).start<=9&&words.get(i+1).start-words.get(i).end<1.2;i--)if(has(words.get(i).text,STUDY)){hits++;first=i;}
+  if(hits<2)return start;
+  for(int k=0;k<2&&first>0&&words.get(first).start-words.get(first-1).end<.35&&has(words.get(first-1).text,"завал|проблемы|горит|по|с|устал|не|успеваешь|надоел\\p{L}*");k++)first--;
+  return first;
  }
 
  static List<Mark> refineBoundaries(List<Mark> marks,double[] rms,double bucketSec,double totalSec){

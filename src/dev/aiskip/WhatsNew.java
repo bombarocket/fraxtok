@@ -57,12 +57,14 @@ final class WhatsNew {
   title.setLetterSpacing(-.035f);title.setPadding(0,dp(10),0,0);
   if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   intro.addView(title);header.addView(intro,FULL,AUTO);body.addView(header,FULL,AUTO);
-  item(body,2,0xffb59aff,t("Экспорт чатов починен","Chat export fixed"),
-   t("Раньше мод писал, что не нашёл чат. Если снова не сработает, в окне будет код ошибки: пришли скрин.","It used to say the chat was not found. If it fails again, the window shows an error code: send a screenshot."));
-  item(body,1,PINK,t("Запуск без вылета","Launch crash fixed"),
-   t("Убрали причину, из-за которой TikTok с модом мог закрыться сразу после открытия. Старт стал чуть быстрее.","Removed a cause of TikTok closing right after launch. Startup is slightly faster."));
-  item(body,3,0xffffc378,t("Кнопка «Тут реклама?»","“Is this an ad?” button"),
-   t("Появляется на паузе только поверх видео, в сообщениях больше не мешает.","Shows on pause over videos only, no longer in your inbox."));
+  item(body,0,0xffb59aff,t("История просмотров","Watch history"),
+   t("Ищи ролик по слову из описания или нику. Включается в настройках мода, хранится только на телефоне.","Find a video by a caption word or handle. Turn it on in mod settings, it stays on your phone."));
+  item(body,3,0xffffc378,t("Кто пропал из подписчиков","Who stopped following"),
+   t("И кто не подписан в ответ. Проверка по кнопке, список сравнивается с прошлым.","And who doesn't follow back. Runs when you tap, compared with the previous check."));
+  item(body,1,PINK,t("Картинка со сэкономленным временем","Saved time as a picture"),
+   t("Автопропуск рекламы → «Поделиться».","Ad skip → Share."));
+  item(body,2,AQUA,t("Меньше работы в фоне","Less work in the background"),
+   t("Свёрнутый TikTok больше не распознаёт речь. Из-за этого телефон мог закрывать приложение.","Speech recognition stops when TikTok is minimised. It could make the phone close the app."));
   LinearLayout actions=column();actions.setPadding(dp(22),dp(14),dp(22),dp(21));
   Button ok=new Button(a);ok.setAllCaps(false);ok.setText(t("Понятно","Got it"));ok.setTextSize(16);
   ok.setTextColor(Color.WHITE);ok.setTypeface(Typeface.DEFAULT_BOLD);ok.setStateListAnimator(null);

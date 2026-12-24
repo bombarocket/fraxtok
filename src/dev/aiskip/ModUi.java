@@ -34,6 +34,8 @@ final class ModUi {
    card.addView(row(theme,"ic_hideonline",I18n.t("Приватность и чаты","Privacy & chats"),privValue,()->privacyPage(a,theme)));
    TextView feedValue=new TextView(a);feedValue.setText(FeedFilters.active()?I18n.t("Фильтры включены","Filters on"):"");
    card.addView(row(theme,"ic_viewers_off",I18n.t("Фильтры ленты","Feed filters"),feedValue,()->feedPage(a,theme)));
+   card.addView(row(theme,"ic_clock",I18n.t("История просмотров","Watch history"),value(a,WatchHistory.enabled()?I18n.t("Включена","On"):""),()->openPage(a,theme,I18n.t("История просмотров","Watch history"),b->{try{WatchHistory.page(a,theme,b);}catch(Exception e){throw new RuntimeException(e);}})));
+   card.addView(row(theme,"ic_eye_closed",I18n.t("Подписчики","Followers"),null,()->openPage(a,theme,I18n.t("Подписчики","Followers"),b->{try{Followers.page(a,theme,b);}catch(Exception e){throw new RuntimeException(e);}})));
    card.addView(row(theme,"ic_star",I18n.t("Что нового","What’s new"),value(a,Updater.MOD_VERSION),()->Updater.showNotes(a,true)));
    if(Support.available())card.addView(row(theme,"ic_like",I18n.t("Поддержать FraxTok","Support FraxTok"),null,()->Support.open(a)));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=Bridge.dp(a,8);body.addView(card,1,lp);
@@ -186,7 +188,7 @@ final class ModUi {
       heading(a,theme,body,I18n.t("Статистика","Statistics"));LinearLayout st=card(theme);body.addView(st);
       st.addView(row(theme,"ic_ads",I18n.t("Пропущено реклам","Ads skipped"),value(a,String.valueOf(SkipStats.skips())),()->{}));
       st.addView(row(theme,"ic_clock",I18n.t("Сэкономлено времени","Time saved"),value(a,SkipStats.duration(SkipStats.savedMs(),I18n.ru())),()->{}));
-      st.addView(row(theme,"ic_share",I18n.t("Поделиться","Share"),null,()->SkipStats.share(a)));
+      st.addView(row(theme,"ic_share",I18n.t("Поделиться","Share"),null,()->SavedCard.share(a)));
      }
      LinearLayout main=card(theme);sink.addView(main);
      main.addView(toggle(a,theme,I18n.t("Включить анализ рекламы","Enable ad analysis"),"enabled",true));
@@ -304,7 +306,7 @@ final class ModUi {
      heading(a,theme,sink,I18n.t("Статистика","Statistics"));LinearLayout skipStats=card(theme);sink.addView(skipStats);
      skipStats.addView(row(theme,"ic_ads",I18n.t("Пропущено реклам","Ads skipped"),value(a,String.valueOf(SkipStats.skips())),()->{}));
      skipStats.addView(row(theme,"ic_clock",I18n.t("Сэкономлено времени","Time saved"),value(a,SkipStats.duration(SkipStats.savedMs(),I18n.ru())),()->{}));
-     skipStats.addView(row(theme,"ic_share",I18n.t("Поделиться","Share"),null,()->SkipStats.share(a)));
+     skipStats.addView(row(theme,"ic_share",I18n.t("Поделиться","Share"),null,()->SavedCard.share(a)));
      heading(a,theme,sink,I18n.t("Состояние","Status"));LinearLayout state=card(theme);sink.addView(state);
      TextView status=new TextView(a);status.setTextSize(14);status.setTextColor(textColor(theme));status.setPadding(Bridge.dp(a,16),Bridge.dp(a,14),Bridge.dp(a,16),Bridge.dp(a,14));state.addView(status);
      Runnable updater=new Runnable(){public void run(){status.setText(Bridge.statusText()+"\n"+TrafficGuard.summary()+"\n"+I18n.t("Проверено: ","Analyzed: ")+Bridge.prefs.getInt("analyzed",0)+I18n.t(" · Пропущено: "," · Skipped: ")+Bridge.prefs.getInt("skips",0)+"\n"+I18n.t("Запросы API: ","API requests: ")+Budget.count()+(TrafficGuard.unmeteredWifi?I18n.t(" · Wi-Fi: без лимита медиатрафика"," · Wi-Fi: unlimited media traffic"):I18n.t(" · мобильных "," · mobile ")+Budget.mobileCount()+" / "+Bridge.prefs.getInt("daily_cap",200))+"\n"+ModelCatalog.summary()+"\n"+Engine.timingSummary()+(Experiments.lastExit().isEmpty()?"":"\n"+Experiments.lastExit())+(Bridge.prefs.getString("last_error","").isEmpty()?"":I18n.t("\nПоследняя ошибка: ","\nLast error: ")+Bridge.prefs.getString("last_error","")));if(dialog.isShowing())Bridge.MAIN.postDelayed(this,1000);}};Bridge.MAIN.postDelayed(updater,100);

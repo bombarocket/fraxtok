@@ -31,6 +31,7 @@ final class FeedFilters {
  static List<?> apply(List<?> items){
   if(items==null||items.isEmpty()||!active())return items;
   boolean ai=Bridge.prefs.getBoolean(HIDE_AI,false);int min=Bridge.prefs.getInt(MIN,0),max=Bridge.prefs.getInt(MAX,0);Set<String> hidden=authors();
+  if(ai&&Bridge.prefs.getBoolean("debug_feed",false)){int n=0;for(Object x:items)if(x!=null&&aiGenerated(x))n++;android.util.Log.i("AISkip","Feed page items="+items.size()+" aiLabel="+n);}
   List<Object> out=new ArrayList<>(items.size());
   for(Object aweme:items){
    try{if(keep(aweme,ai,min,max,hidden)){out.add(aweme);continue;}}catch(Throwable error){out.add(aweme);continue;}

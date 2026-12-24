@@ -29,7 +29,7 @@ public final class Bridge {
    public void onActivityStarted(Activity a){started++;backgroundSince=0;if(activity.get()==null)activity=new WeakReference<>(a);}
    public void onActivityResumed(Activity a){backgroundSince=0;activity=new WeakReference<>(a);MAIN.post(()->{ModUi.attach(a);Updater.onResume(a);});}
    public void onActivityPaused(Activity a){if(activity.get()==a){activity=new WeakReference<>(null);hideChip();}}
-   public void onActivityStopped(Activity a){if(--started<=0){started=0;backgroundSince=System.currentTimeMillis();}} public void onActivitySaveInstanceState(Activity a,Bundle b){} public void onActivityDestroyed(Activity a){}
+   public void onActivityStopped(Activity a){if(activity.get()==a)activity=new WeakReference<>(null);if(--started<=0){started=0;backgroundSince=System.currentTimeMillis();}} public void onActivitySaveInstanceState(Activity a,Bundle b){} public void onActivityDestroyed(Activity a){}
   });
  }
  static Activity recoverActivity(){
@@ -117,7 +117,7 @@ public final class Bridge {
   try{
    if(prefs==null||duration<=0)return;
    boolean analyzing=enabled();
-   if(!analyzing&&!ExactDisplay.enabled())return;
+   if(!analyzing&&!ExactDisplay.enabled()&&!WatchHistory.enabled())return;
    Object aweme=getAweme(player);if(aweme==null)return;
    String id=String.valueOf(call(aweme,"getAid"));if(id.isEmpty()||id.equals("null"))return;
    Object video=call(aweme,"getVideo");if(video==null)return;
@@ -128,7 +128,8 @@ public final class Bridge {
    }
    long now=SystemClock.elapsedRealtime();boolean changed=!id.equals(currentId);
    boolean networkChanged=analyzing&&Engine.position(id,position);
-   if(changed){ownVideo=Engine.ownAuthor(aweme);currentId=id;lastLocalRetry=now;POLICY.reset(id);controller=new WeakReference<>(player);android.util.Log.i("AISkip","Focus "+id+" duration="+duration);if(analyzing)Engine.focus(aweme,feed);ExactDisplay.focus(aweme,id);MAIN.post(Bridge::hideChip);Timeline.invalidateAll();}
+   if(changed){ownVideo=Engine.ownAuthor(aweme);if(prefs.getBoolean("debug_feed",false))android.util.Log.i("AISkip","Focus "+id+" aiLabel="+FeedFilters.aiGenerated(aweme));currentId=id;lastLocalRetry=now;POLICY.reset(id);controller=new WeakReference<>(player);android.util.Log.i("AISkip","Focus "+id+" duration="+duration);if(analyzing)Engine.focus(aweme,feed);ExactDisplay.focus(aweme,id);MAIN.post(Bridge::hideChip);Timeline.invalidateAll();}
+   WatchHistory.seen(aweme,id,position);
    if(!changed&&now-lastTick<85)return;lastTick=now;lastDuration=duration;lastPosition=position;lastPositionAt=now;
    if(ownVideo||!analyzing)return;
    MAIN.removeCallbacks(PAUSE);MAIN.postDelayed(PAUSE,1600);

@@ -33,16 +33,20 @@ public final class LocalEvidence {
  static boolean logoVpn(String text){java.util.regex.Matcher m=LOGO_VPN.matcher(text);while(m.find())if(!NOT_A_NAME.contains(m.group(1)))return true;return false;}
  /** The address alone is the whole pitch of a case, skin or betting site ("bee-case.gg"). */
  static final java.util.regex.Pattern JUNK_DOMAIN=java.util.regex.Pattern.compile("(?iu)(?<![a-z0-9])(?!showcase|alphabet)[a-z0-9-]*(?:case|drop|skin|casino|slots|upgrade|(?:bet(?![a-z])))[a-z0-9-]*\\s?[.,]\\s?(?:gg|com|ru|net|org|pro|io|bet|win|fun|top|xyz|site|online)(?![a-z])");
+ /** The call "установи", not the ordinary button or verb "установить". */
+ private static final java.util.regex.Pattern INSTALL=java.util.regex.Pattern.compile("установи(?!т|л|м|в)");
  public static boolean overlayOffer(String text){
   if(text==null||text.trim().length()<5)return false;
   if(known(text,true)||JUNK_DOMAIN.matcher(text).find())return true;
   String low=Normalizer.normalize(text,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT),s=compact(text);
   boolean money=PRICE.matcher(low).find()||s.contains("рубл")||s.contains("деньг")||s.contains("бонус")||s.contains("кэшб")||s.contains("кешб")||s.contains("скидк")||s.contains("промокод")||s.contains("бесплатн")||s.contains("cashback")||s.contains("bonus");
   boolean take=s.contains("забер")||s.contains("забрат")||s.contains("забир")||s.contains("получи")||s.contains("получа")||s.contains("выигр")||s.contains("вывод")||s.contains("заработ")||s.contains("дарим")||s.contains("claim");
-  boolean click=s.contains("кликн")||s.contains("взялна")||s.contains("взялана")||s.contains("купилна")||s.contains("заказална")||s.contains("скачай")||s.contains("установи")||s.contains("переходи")||s.contains("жмина")||s.contains("нажмина")||s.contains("заходина")||s.contains("регистрируй");
+  boolean click=s.contains("кликн")||s.contains("взялна")||s.contains("взялана")||s.contains("купилна")||s.contains("заказална")||s.contains("скачай")||INSTALL.matcher(s).find()||s.contains("переходи")||s.contains("жмина")||s.contains("нажмина")||s.contains("заходина")||s.contains("регистрируй");
   int stores=0;for(String store:STORES)if(s.contains(store))stores++;
   boolean brand=false;java.util.regex.Matcher m=BRAND.matcher(low);while(m.find())if(!PLAIN.contains(m.group())){brand=true;break;}
   boolean namedVpn=QUOTED_VPN.matcher(low).find()||s.contains("глушилкаvpn")||logoVpn(Normalizer.normalize(text,Normalizer.Form.NFKC));
-  return namedVpn||money&&take||click&&(brand||money)||stores>=3||stores>=2&&(money||take||click);
+  // A key shop's name next to what it sells is its sticker, even when the "clicked and took it" line was not read.
+  boolean shop=s.contains("ggsel")&&(s.contains("распродаж")||s.contains("подписк")||s.contains("донат")||s.contains("софт")||s.contains("игры")||s.contains("взял"));
+  return namedVpn||shop||money&&take||click&&(brand||money)||stores>=3||stores>=2&&(money||take||click);
  }
 }
