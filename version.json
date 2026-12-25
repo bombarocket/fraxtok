@@ -2,7 +2,7 @@
   "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v41/FraxTok-47.9.3.apk",
   "sha256": "F7FA47C69AC800FB9345AA12AAF4C7701D24B196818729E7A86F5CA8B5B31598",
   "build": 41,
-  "minBuild": 40,
+  "minBuild": 41,
   "version": "v41",
   "notes": "Сколько осталось огоньку и календарь огоньков, диктовка в чате, выбор рекламы для пропуска. / Time left on streaks and a streak calendar, dictation in chats, choose which ads to skip.",
   "supportUrl": "https://t.me/fraxtok"
