@@ -1,9 +1,9 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v40/FraxTok-47.9.3.apk",
-  "sha256": "B83672BD3E4E93AE929C5F8052A80A341E925470A9C23FA987B0738CFC2116FA",
-  "build": 40,
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v41/FraxTok-47.9.3.apk",
+  "sha256": "F7FA47C69AC800FB9345AA12AAF4C7701D24B196818729E7A86F5CA8B5B31598",
+  "build": 41,
   "minBuild": 40,
-  "version": "v40",
-  "notes": "История просмотров с поиском, проверка подписчиков, картинка со сэкономленным временем. Реклама ggsel теперь находится. / Watch history with search, followers check, a picture of the time saved. ggsel ads are now detected.",
+  "version": "v41",
+  "notes": "Сколько осталось огоньку и календарь огоньков, диктовка в чате, выбор рекламы для пропуска. / Time left on streaks and a streak calendar, dictation in chats, choose which ads to skip.",
   "supportUrl": "https://t.me/fraxtok"
 }
