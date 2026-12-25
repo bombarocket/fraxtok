@@ -8,7 +8,12 @@ public final class SkipPolicy {
  public static final class Segment {
   public final long start,end; public final double confidence; public final boolean clear;public final String evidence;
   public Segment(long s,long e,double c,boolean b){this(s,e,c,b,"");}
-  public Segment(long s,long e,double c,boolean b,String text){start=s;end=e;confidence=c;clear=b;evidence=text;}
+  public Segment(long s,long e,double c,boolean b,String text){this(s,e,c,b,text,new AdCategory[1]);}
+  /** Read from the evidence once and shared with copies: playback asks on every tick. */
+  private final AdCategory[] kind;
+  private Segment(long s,long e,double c,boolean b,String text,AdCategory[] k){start=s;end=e;confidence=c;clear=b;evidence=text;kind=k;}
+  public AdCategory kind(){AdCategory k=kind[0];if(k==null)kind[0]=k=AdCategory.of(evidence);return k;}
+  Segment with(double c,boolean b){return new Segment(start,end,c,b,evidence,kind);}
   public boolean valid(long duration){return start>=0&&end>start+800&&end<=duration+300&&confidence>=0&&confidence<=1;}
  }
  private String video=""; private long lastPosition=-1,lastTime=0,holdUntil=0,autoTarget=-1,autoSeekAt=0;
@@ -38,14 +43,14 @@ public final class SkipPolicy {
   return null;
  }
  /** "Skip every ad" mode: confident marks (cloud markable or local speech/OCR) become automatic even without a second boundary pass. */
- public static Segment[] aggressive(Segment[] segments){if(segments==null)return new Segment[0];Segment[] out=new Segment[segments.length];for(int i=0;i<segments.length;i++){Segment s=segments[i];out[i]=!s.clear&&s.confidence>=AGGRESSIVE_MIN&&s.confidence<=1?new Segment(s.start,s.end,Math.max(.9,s.confidence),true,s.evidence):s;}return out;}
+ public static Segment[] aggressive(Segment[] segments){if(segments==null)return new Segment[0];Segment[] out=new Segment[segments.length];for(int i=0;i<segments.length;i++){Segment s=segments[i];out[i]=!s.clear&&s.confidence>=AGGRESSIVE_MIN&&s.confidence<=1?s.with(Math.max(.9,s.confidence),true):s;}return out;}
  static final double AGGRESSIVE_MIN=.78,STANDING=.72;
  /** Banners that hang over the clip for a large part of it (server promo above a stream, sponsor strip under the news):
   *  cutting them would cut the video itself, so they never skip on their own; the manual button stays. */
  public static boolean standing(int count,long total,long duration){return total>=20000&&(count>=4||total*4>=duration);}
  public static Segment[] standing(Segment[] banners,long duration){
   long total=0;for(Segment s:banners)total+=s.end-s.start;if(!standing(banners.length,total,duration))return banners;
-  Segment[] out=new Segment[banners.length];for(int i=0;i<out.length;i++){Segment s=banners[i];out[i]=new Segment(s.start,s.end,Math.min(STANDING,s.confidence),false,s.evidence);}return out;
+  Segment[] out=new Segment[banners.length];for(int i=0;i<out.length;i++){Segment s=banners[i];out[i]=s.with(Math.min(STANDING,s.confidence),false);}return out;
  }
  public synchronized Segment manual(long position,long duration,Segment[] segments){
   for(Segment s:segments)if(s.valid(duration)&&s.confidence>=.7&&!consumed.contains(s.start)&&position>=s.start&&position<s.end-700)return s;

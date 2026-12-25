@@ -1,0 +1,118 @@
+diff --git a/core/src/main/cpp/android.cpp b/core/src/main/cpp/android.cpp
+index 0309aec..98c4bab 100644
+--- a/core/src/main/cpp/android.cpp
++++ b/core/src/main/cpp/android.cpp
+@@ -230,8 +230,7 @@ void Android::InitMembersFromRuntime(JavaVM* jvm, const ElfImage* handle) {
+         auto required = version >= kCinnamonBun;
+         create_callee_save_method_ = reinterpret_cast<void* (*)(void*)>(handle->GetSymbolAddress("_ZN3art7Runtime22CreateCalleeSaveMethodEv", required));
+         if (UNLIKELY(!create_callee_save_method_)) {
+-            if (required) return;
+-            LOGW("Runtime::CreateCalleeSaveMethod not found");
++            LOGW("Runtime::CreateCalleeSaveMethod not found, backups use malloc");
+         }
+     }
+ #endif
+diff --git a/core/src/main/cpp/art/art_method.cpp b/core/src/main/cpp/art/art_method.cpp
+index 4c37a3e..f6f8428 100644
+--- a/core/src/main/cpp/art/art_method.cpp
++++ b/core/src/main/cpp/art/art_method.cpp
+@@ -329,13 +329,16 @@ void ArtMethod::AfterHook(bool is_inline_hook, bool is_native_or_proxy) {
+         }
+     }
+ 
+-    if (has_nterp) {
++    // FraxTok: Android 10-12L still consult the fast interpreter flag even when nterp is present in libart.
++    // From Android 13 the same bit means kAccMemorySharedMethod.
++    if (Android::version >= Android::kQ && (Android::version < Android::kT || !has_nterp)) {
++        access_flags &= ~AccessFlags::kFastInterpreterToInterpreterInvoke;
++    }
++    if (has_nterp && Android::version >= Android::kS) {
+         if (!is_native_or_proxy) {
+             access_flags &= ~AccessFlags::kNterpEntryPointFastPath;
+         }
+         access_flags &= ~AccessFlags::kNterpInvokeFastPath;
+-    } else if (Android::version >= Android::kQ) {
+-        access_flags &= ~AccessFlags::kFastInterpreterToInterpreterInvoke;
+     }
+ 
+     bool is_native = (access_flags & AccessFlags::kNative) != 0;
+diff --git a/core/src/main/cpp/art/thread.cpp b/core/src/main/cpp/art/thread.cpp
+index 7caabff..9c75309 100644
+--- a/core/src/main/cpp/art/thread.cpp
++++ b/core/src/main/cpp/art/thread.cpp
+@@ -48,6 +48,12 @@ void Thread::Init(const ElfImage* handle) {
+     new_local_ref = reinterpret_cast<jobject (*)(JNIEnv*, void*)>(handle->GetSymbolAddress(
+             "_ZN3art9JNIEnvExt11NewLocalRefEPNS_6mirror6ObjectE")); // art::JNIEnvExt::NewLocalRef(art::mirror::Object *)
+ 
++    if (UNLIKELY(!new_local_ref && Android::version >= 37)) {
++        // Android 17 QPR: art::JNIEnvExt::NewLocalRef(art::ObjPtr<art::mirror::Object>), one word in the same register.
++        new_local_ref = reinterpret_cast<jobject (*)(JNIEnv*, void*)>(handle->GetSymbolAddress(
++                "_ZN3art9JNIEnvExt11NewLocalRefENS_6ObjPtrINS_6mirror6ObjectEEE", false));
++    }
++
+     if (UNLIKELY(!new_local_ref)) {
+         LOGW("JNIEnvExt::NewLocalRef is unavailable, try JavaVMExt::AddWeakGlobalReference");
+         const char* add_global_weak_ref_symbol;
+diff --git a/core/src/main/cpp/trampoline/arch/arm64.S b/core/src/main/cpp/trampoline/arch/arm64.S
+index 3d77fa1..b9aaef8 100644
+--- a/core/src/main/cpp/trampoline/arch/arm64.S
++++ b/core/src/main/cpp/trampoline/arch/arm64.S
+@@ -25,29 +25,22 @@ LDVAR(x17, pine_bridge_jump_trampoline_target_method)
+ cmp x0, x17
+ bne jump_to_original
+ LDVAR(x17, pine_bridge_jump_trampoline_extras)
+-b acquire_lock
+-
+-lock_failed:
+-wfe // Wait other thread to release the lock
++mrs x9, cntvct_el0 // FraxTok: remember when the wait started
+ 
+ acquire_lock:
+ ldaxr w16, [x17]
+ cbz w16, lock_failed // lock_flag == 0 (has other thread holding the lock), fail.
+ stlxr w16, wzr, [x17] // try set lock_flag to 0
+-cbnz w16, lock_failed // failed, try again.
++cbnz w16, acquire_lock // failed, try again.
+ 
+ // Now we hold the lock!
+-str x1, [x17, #4]
+-str x2, [x17, #12]
+-str x3, [x17, #20]
+-str d0, [x17, #28]
+-str d1, [x17, #36]
+-str d2, [x17, #44]
+-str d3, [x17, #52]
+-str d4, [x17, #60]
+-str d5, [x17, #68]
+-str d6, [x17, #76]
+-str d7, [x17, #84]
++add x16, x17, #4
++stp x1, x2, [x16]
++str x3, [x16, #16]
++stp d0, d1, [x16, #24]
++stp d2, d3, [x16, #40]
++stp d4, d5, [x16, #56]
++stp d6, d7, [x16, #72]
+ mov x1, x0 // first param = callee ArtMethod
+ mov x2, x17 // second param = extras (saved x1, x2, x3)
+ mov x3, sp // third param = sp
+@@ -55,9 +48,19 @@ LDVAR(x0, pine_bridge_jump_trampoline_bridge_method)
+ LDVAR(x17, pine_bridge_jump_trampoline_bridge_entry)
+ br x17
+ 
++// FraxTok: wait at most 0x40000 ticks, then run this call without the hook.
++// A holder paused by GC would otherwise keep other threads spinning here forever.
++lock_failed:
++wfe
++mrs x10, cntvct_el0
++sub x10, x10, x9
++cmp x10, #0x40, lsl #12
++b.lo acquire_lock
++
+ jump_to_original:
+ LDVAR(x17, pine_bridge_jump_trampoline_call_origin_entry)
+ br x17
++.balign 8
+ VAR(pine_bridge_jump_trampoline_target_method)
+ .long 0
+ .long 0

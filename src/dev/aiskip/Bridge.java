@@ -90,7 +90,7 @@ public final class Bridge {
    MAIN.postDelayed(Stats::maybePing,20000);MAIN.postDelayed(OverlayProbe::maybeStart,8000);ClassLoader cl=app.getClassLoader();CrashReport.installHandler();Experiments.boot();
    // Feature hooks look up TikTok classes from split dex files, which took ~2.5 s of the main thread on cold start.
    // They are not needed for the first screen, so they install on one low-priority thread once TikTok has drawn.
-   MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("active",()->ActiveTime.install(cl));timed("chat-store",()->ImDb.install(cl));timed("streak",()->StreakPacer.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("badges",()->Badges.install(cl));if(ExactDisplay.enabled())timed("display",()->ExactDisplay.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);
+   MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("active",()->ActiveTime.install(cl));timed("chat-store",()->ImDb.install(cl));timed("streak",()->StreakPacer.install(cl));timed("streak-timer",()->Streaks.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("badges",()->Badges.install(cl));if(ExactDisplay.enabled())timed("display",()->ExactDisplay.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);
    if(prefs.getBoolean("debug_local_probe",false))MAIN.postDelayed(LocalProbe::start,5000);
    if(!OfflineSpeech.selected()&&!prefs.getBoolean("debug_speech_probe",false)&&(!prefs.getBoolean("local_visual",true)||prefs.getBoolean("cloud_fallback",true)))ModelCatalog.refresh(false);
    if(prefs.getBoolean("debug_speech_probe",false))MAIN.postDelayed(SpeechProbe::start,3000);
@@ -137,11 +137,12 @@ public final class Bridge {
    if(!changed&&now-lastLocalRetry>15000){lastLocalRetry=now;Engine.focus(aweme,feed);}
    Engine.Result result=Engine.get(id);
    if(result==null){if(prefs.getBoolean("local_visual",true)&&(!prefs.getBoolean("cloud_fallback",true)||Providers.key().isEmpty())&&now-lastLocalRetry>5000){lastLocalRetry=now;Engine.focus(aweme,feed);}POLICY.update(id,position,duration,now,new SkipPolicy.Segment[0],false);return;}
-   SkipPolicy.Segment segment=POLICY.update(id,position,duration,now,prefs.getBoolean("skip_all",true)?SkipPolicy.aggressive(result.segments):result.segments,prefs.getBoolean("auto",true));
+   int off=AdCategory.off();
+   SkipPolicy.Segment segment=POLICY.update(id,position,duration,now,AdCategory.gate(prefs.getBoolean("skip_all",true)?SkipPolicy.aggressive(result.segments):result.segments,off),prefs.getBoolean("auto",true));
    if(segment!=null){MAIN.post(()->seek(player,id,segment.end,duration,segment,position,true));return;}
-   SkipPolicy.Segment manual=POLICY.manual(position,duration,result.segments);
+   SkipPolicy.Segment manual=POLICY.manual(position,duration,AdCategory.gate(result.segments,off));
    if(manual!=null&&(!manual.clear||manual.confidence<.9||position>manual.start+650||!prefs.getBoolean("auto",true))){
-    MAIN.post(()->{if(id.equals(currentId)&&lastPosition>=manual.start&&lastPosition<manual.end-300)showChip(id+":"+manual.start,I18n.t("Пропустить рекламу","Skip ad"),()->seek(player,id,manual.end,duration,manual,lastPosition,true),2000);});
+    MAIN.post(()->{if(id.equals(currentId)&&lastPosition>=manual.start&&lastPosition<manual.end-300)showChip(id+":"+manual.start,off!=0&&manual.kind().off(off)?manual.kind().title()+I18n.t(" · Пропустить"," · Skip"):I18n.t("Пропустить рекламу","Skip ad"),()->seek(player,id,manual.end,duration,manual,lastPosition,true),2000);});
    }else if(chipTag.startsWith(id+":"))MAIN.post(Bridge::hideChip);
   }catch(Throwable t){android.util.Log.w("AISkip","Playback hook: "+t.getClass().getSimpleName());}
  }

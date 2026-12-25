@@ -52,9 +52,10 @@ public final class Timeline {
    if(width<=0)return;
    boolean rtl=v.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL;
    float minWidth=Math.max(1.5f,Bridge.dp(v.getContext(),2.5f));
+   int off=AdCategory.off();
    for(SkipPolicy.Segment s:result.segments){if(!s.valid(binding.duration))continue;float left=trackLeft+width*s.start/binding.duration,right=trackLeft+width*s.end/binding.duration;
     if(rtl){float a=trackLeft+trackRight-right;right=trackLeft+trackRight-left;left=a;}
-    paint.setColor(s.clear&&s.confidence>=.9?0xFF00D66F:0xFFFFB300);canvas.drawRect(left,top,Math.max(left+minWidth,right),top+height,paint);
+    paint.setColor(off!=0&&s.kind().off(off)?0xFF5AA9FF:s.clear&&s.confidence>=.9?0xFF00D66F:0xFFFFB300);canvas.drawRect(left,top,Math.max(left+minWidth,right),top+height,paint);
    }
   }
   public void setAlpha(int alpha){paint.setAlpha(alpha);invalidateSelf();}

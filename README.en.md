@@ -64,6 +64,8 @@ In the mod settings, "Privacy & chats":
 - Private notes next to a person's @handle.
 - Chat export: chat menu → "Export chat", last 50, 100, 500 messages or the whole chat, HTML and JSON in Download/FraxTok.
 - Chat statistics, computed on the phone.
+- Streaks: time left next to a grey or dead flame, plus a calendar with every deadline.
+- Dictation in chats: speak and the mod types it into the input. Russian speech, recognised on the phone.
 - Ask before liking an old video of someone you know.
 - Block TikTok analytics (event log, screen time).
 - Visit counter in "Profile views", counted since v34.
@@ -96,4 +98,4 @@ Found an ad that was missed, or a false skip? Open an [issue](https://github.com
 
 ## License
 
-[MIT](LICENSE) for the module and patcher code in this repository. The TikTok You base mod belongs to its authors. The build bundles [Pine](https://github.com/canyie/pine) (Anti 996 License) with a bounded lock wait in its arm64 bridge, see `patcher/patch_pine_lock.py`.
+[MIT](LICENSE) for the module and patcher code in this repository. The TikTok You base mod belongs to its authors. The build bundles [Pine](https://github.com/canyie/pine) (Anti 996 License) with a bounded lock wait in its arm64 bridge, see `patcher/pine-fraxtok.patch`.

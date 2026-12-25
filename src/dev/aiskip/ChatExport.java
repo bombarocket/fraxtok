@@ -39,7 +39,7 @@ final class ChatExport {
    Pine.hook(created,new MethodHook(){@Override public void afterCall(Pine.CallFrame f){
     try{
      Class<?> k=f.thisObject.getClass();
-     if(c0.isInstance(f.thisObject))chatRoot=new WeakReference<>(f.thisObject);
+     if(c0.isInstance(f.thisObject)){chatRoot=new WeakReference<>(f.thisObject);Dictation.attach((View)k.getMethod("getView").invoke(f.thisObject));}
      if(k.getSimpleName().equals("SingleDetailFragment")){
       // The page's own arguments name the chat it was opened from. Fields are a guess and come last.
       String conv=convArgs(f.thisObject);if(conv==null)conv=convArgs(chatRoot.get());if(conv==null)conv=convOf(f.thisObject);
@@ -294,7 +294,7 @@ final class ChatExport {
   if(type==7)return "";
   if(awe==800||awe==801||type==8)return I18n.t("[видео]","[video]");
   if(type==2||type==27)return I18n.t("[фото]","[photo]");
-  if(type==17)return I18n.t("[голосовое]","[voice]");
+  if(type==17||type==1813)return I18n.t("[голосовое]","[voice]");
   if(type==5||type==51)return I18n.t("[стикер]","[sticker]");
   return I18n.t("[вложение]","[attachment]");
  }

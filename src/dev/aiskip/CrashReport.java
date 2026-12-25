@@ -40,11 +40,11 @@ final class CrashReport {
  }
 
  /** Called on start after Experiments.recordExit put the exit kind into crash_ping. */
- static void maybeSend(String kind,long exitTime){
+ static void maybeSend(String kind,long exitTime,int build){
   try{
    String st=Bridge.prefs.getString("crash_stack","");long stTime=Bridge.prefs.getLong("crash_stack_time",0);
    if(Math.abs(exitTime-stTime)>60_000)st="";
-   String body=text(kind,Updater.MOD_BUILD,android.os.Build.VERSION.SDK_INT,android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL,st);
+   String body=text(kind,build,android.os.Build.VERSION.SDK_INT,android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL,st);
    Bridge.prefs.edit().putString("crash_report_pending",body).remove("crash_stack").apply();
   }catch(Throwable ignored){}
  }

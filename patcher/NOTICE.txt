@@ -2,7 +2,7 @@ Pine 0.3.0 and Pine Enhances 0.1.0 by canyie
 https://github.com/canyie/pine
 Maven sources are available at https://repo.maven.apache.org/maven2/top/canyie/pine/
 
-Original runtime libraries are unmodified. The local adapter redirects the original mod callback bridge and avoids a conflicting Jato class-linker optimization.
+libpine.so is built from Pine master 3f45292b with the changes in pine-fraxtok.patch. The other runtime libraries are unmodified. The local adapter redirects the original mod callback bridge and avoids a conflicting Jato class-linker optimization.
 
 
 LICENSE-Anti996.txt

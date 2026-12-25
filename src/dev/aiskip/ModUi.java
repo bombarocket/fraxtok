@@ -74,6 +74,21 @@ final class ModUi {
   });
   return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,text,icon,Bridge.prefs.getBoolean(key,defaultValue),proxy);
  }
+ /** A checkbox that only changes what playback does with ready marks: unlike toggle() it must not drop the analysis. */
+ static View kindToggle(Activity a,Object theme,AdCategory kind,TextView summary)throws Exception{
+  Class<?> listener=Class.forName("Z.gi",true,theme.getClass().getClassLoader());
+  Object proxy=java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(),new Class<?>[]{listener},(p,m,args)->{
+   if(m.getName().equals("a")){int off=AdCategory.off();Bridge.prefs.edit().putInt(AdCategory.PREF,(Boolean)args[0]?off&~kind.bit():off|kind.bit()).apply();summary.setText(kindSummary());Timeline.invalidateAll();return null;}
+   if(m.getName().equals("hashCode"))return System.identityHashCode(p);if(m.getName().equals("equals"))return p==args[0];return "Ad kind option";
+  });
+  return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,kind.title(),kind.icon,!kind.off(AdCategory.off()),proxy);
+ }
+ static String kindSummary(){int n=AdCategory.count(AdCategory.off()),all=AdCategory.values().length;return n==all?I18n.t("Все","All"):n+I18n.t(" из "," of ")+all;}
+ static void kinds(Activity a,Object theme,LinearLayout body,TextView summary){try{
+  heading(a,theme,body,I18n.t("Пропускать автоматически","Skip automatically"));LinearLayout card=card(theme);body.addView(card);
+  for(AdCategory kind:AdCategory.values())card.addView(kindToggle(a,theme,kind,summary));
+  note(a,theme,body,I18n.t("Снятая галочка не прячет рекламу: на шкале останется голубая отметка, а на видео кнопка «Пропустить». Вид определяется по тексту самой рекламы, без запросов.","Unticked ads keep a blue mark on the timeline and a Skip button. The kind is read from the ad's own text, with no requests."));
+ }catch(Throwable t){android.util.Log.w("AISkip","Kinds page: "+t.getClass().getSimpleName());}}
  static void heading(Activity a,Object theme,LinearLayout body,String text){TextView t=new TextView(a);t.setText(text);t.setTextColor(0xFF888888);t.setTextSize(14);t.setPadding(Bridge.dp(a,16),Bridge.dp(a,18),Bridge.dp(a,16),Bridge.dp(a,8));body.addView(t);}
  static void note(Activity a,Object theme,LinearLayout body,String text){TextView t=new TextView(a);t.setText(text);t.setTextSize(13);t.setTextColor(0xFF858585);t.setPadding(Bridge.dp(a,16),Bridge.dp(a,8),Bridge.dp(a,16),Bridge.dp(a,8));t.setLineSpacing(Bridge.dp(a,2),1);body.addView(t);}
  static TextView value(Activity a,String text){TextView v=new TextView(a);v.setText(text);return v;}
@@ -181,6 +196,8 @@ final class ModUi {
       LinearLayout top=card(theme);body.addView(top);
       top.addView(toggle(a,theme,I18n.t("Включить анализ рекламы","Enable ad analysis"),"enabled",true));
       top.addView(toggle(a,theme,I18n.t("Пропускать автоматически","Auto-skip ads"),"auto",true));
+      TextView kinds=value(a,kindSummary());
+      top.addView(row(theme,"ic_ads",I18n.t("Какую рекламу пропускать","Which ads to skip"),kinds,()->openPage(a,theme,I18n.t("Какую рекламу пропускать","Which ads to skip"),b->kinds(a,theme,b,kinds))));
       top.addView(toggle(a,theme,I18n.t("Отмечать рекламу на шкале","Show ad markers on timeline"),"marks",true));
       top.addView(toggle(a,theme,I18n.t("Кнопка «Сообщить» на паузе","«Report» button on pause"),"report_chip",true));
       top.addView(row(theme,"ic_settings",I18n.t("Все настройки","All settings"),null,()->openPage(a,theme,I18n.t("Все настройки","All settings"),b->adSkip(a,theme,b,true))));
@@ -326,7 +343,10 @@ final class ModUi {
      TextView lockValue=value(a,ChatLock.enabled()?I18n.t("Включён","On"):I18n.t("Выключен","Off"));
      chats.addView(row(theme,"ic_eye_closed",I18n.t("PIN на чаты","PIN for chats"),lockValue,()->chatPin(a,theme,lockValue)));
      chats.addView(row(theme,"ic_startup_stats",I18n.t("Статистика переписки","Chat statistics"),null,()->chatStats(a)));
-     note(a,theme,body,I18n.t("Статистика считается из сообщений на этом телефоне и никуда не отправляется.","Statistics are computed from messages on this phone and never leave it."));
+     chats.addView(row(theme,"ic_fire",I18n.t("Календарь огоньков","Streak calendar"),null,()->openPage(a,theme,I18n.t("Календарь огоньков","Streak calendar"),b->{try{Streaks.page(a,theme,b);}catch(Exception e){throw new IllegalStateException(e);}})));
+     chats.addView(toggle(a,theme,I18n.t("Сколько осталось огоньку","Time left next to the flame"),"streak_timer",true,"ic_clock"));
+     chats.addView(toggle(a,theme,I18n.t("Диктовка в чате","Dictation in chats"),"chat_dictation",true,"ic_pencil"));
+     note(a,theme,body,I18n.t("Диктовка: кнопка с микрофоном в поле ввода, мод пишет то, что ты говоришь. Понимает русскую речь. Статистика и диктовка работают на телефоне и никуда ничего не отправляют.","Dictation: a microphone button in the input types what you say. It understands Russian speech. Statistics and dictation run on the phone and send nothing."));
      heading(a,theme,body,I18n.t("Лайки","Likes"));LinearLayout likes=card(theme);body.addView(likes);
      likes.addView(toggle(a,theme,I18n.t("Спрашивать перед лайком","Ask before liking"),"like_guard",false,"ic_like"));
      note(a,theme,body,I18n.t("Только для старых видео знакомых или когда листаешь чужой профиль. Лайки в рекомендациях без вопросов.","Only for old videos of people you know or while browsing someone's profile. Recommendations are liked without a question."));

@@ -143,7 +143,7 @@ final class SpeechOffers {
    if(finish-begin<1||finish-begin>16)continue;double conf=0;for(int i=start;i<=end;i++)conf+=words.get(i).confidence;double avgConf=conf/(end-start+1);if(avgConf<.45)continue;
    boolean strong=avgConf>=.72&&(finish-begin)>=1.5&&(finish-begin)<=15&&((promo&&value&&action)||(action&&destination&&value)||(transaction&&destination&&product)||(serviceInvite&&avgConf>=.75)||vpnPitch||forever&&destination||descAnchorOffer&&classes>=2||threeClass||junk);
    Mark mark=new Mark(begin,finish,join(words,start,end),strong);
-   if(!out.isEmpty()&&begin<=out.get(out.size()-1).end+.3){Mark previous=out.get(out.size()-1);out.set(out.size()-1,new Mark(previous.start,Math.max(previous.end,finish),previous.evidence,previous.strong||strong));}else out.add(mark);
+   if(!out.isEmpty()&&begin<=out.get(out.size()-1).end+.3){Mark previous=out.get(out.size()-1);StringBuilder text=new StringBuilder(previous.evidence);for(int i=start;i<=end;i++)if(words.get(i).start>=previous.end-.01)text.append(' ').append(words.get(i).text);out.set(out.size()-1,new Mark(previous.start,Math.max(previous.end,finish),text.toString(),previous.strong||strong));}else out.add(mark);
   }
   return out;
  }

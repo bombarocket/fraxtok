@@ -8,6 +8,7 @@ import android.app.ActivityManager;import android.app.ApplicationExitInfo;import
  */
 final class Experiments {
  static final String[] KEYS={"exp_block_analytics","exp_greeting","exp_scheduled","exp_views_background"};
+ static final String RUN_BUILD="run_build";
  private Experiments(){}
 
  static boolean on(String key){return Bridge.prefs!=null&&Bridge.prefs.getBoolean(key,false);}
@@ -22,7 +23,9 @@ final class Experiments {
     e.putString("exp_disabled_note",I18n.t("TikTok упал после включения экспериментов. Выключено: ","TikTok crashed with experiments on. Turned off: ")+off).apply();
     android.util.Log.w("AISkip","Experiments turned off after a crash: "+off);
    }
-   recordExit();
+   // The exit belongs to the build that was running then; after an update that is the previous one.
+   int ran=Bridge.prefs.getInt(RUN_BUILD,Bridge.prefs.getInt(Updater.SEEN,Updater.MOD_BUILD));Bridge.prefs.edit().putInt(RUN_BUILD,Updater.MOD_BUILD).apply();
+   recordExit(ran);
    Bridge.prefs.edit().putBoolean("exp_boot_pending",anyOn()).apply();
    new Handler(Looper.getMainLooper()).postDelayed(()->Bridge.prefs.edit().putBoolean("exp_boot_pending",false).apply(),60000);
   }catch(Throwable ignored){}
@@ -39,13 +42,13 @@ final class Experiments {
  }
 
  /** Keeps the last abnormal exit (crash, native crash, freeze, killed for memory) so the user can see why TikTok closed. */
- static void recordExit(){
+ static void recordExit(int build){
   if(Build.VERSION.SDK_INT<30)return;
   try{ActivityManager am=(ActivityManager)Bridge.context.getSystemService(android.content.Context.ACTIVITY_SERVICE);
    for(ApplicationExitInfo x:am.getHistoricalProcessExitReasons(Bridge.context.getPackageName(),0,1)){
     String why=exitName(x.getReason());if(why==null)return;
     long when=x.getTimestamp();if(when<=Bridge.prefs.getLong("last_exit_time",0))return;
-    String d=x.getDescription();CrashReport.maybeSend(exitKind(x.getReason())+("other".equals(exitKind(x.getReason()))?" reason="+x.getReason()+(d!=null&&d.matches("[A-Za-z ]{1,60}")?" ("+d+")":""):""),when);Bridge.prefs.edit().putString("crash_ping",exitKind(x.getReason())).putString("last_exit",why+" · "+(x.getPss()/1024)+" MB").putLong("last_exit_time",when).apply();
+    String d=x.getDescription();CrashReport.maybeSend(exitKind(x.getReason())+("other".equals(exitKind(x.getReason()))?" reason="+x.getReason()+(d!=null&&d.matches("[A-Za-z ]{1,60}")?" ("+d+")":""):""),when,build);Bridge.prefs.edit().putString("crash_ping",exitKind(x.getReason())).putString("last_exit",why+" · "+(x.getPss()/1024)+" MB").putLong("last_exit_time",when).apply();
    }
   }catch(Throwable ignored){}
  }

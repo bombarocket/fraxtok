@@ -57,14 +57,12 @@ final class WhatsNew {
   title.setLetterSpacing(-.035f);title.setPadding(0,dp(10),0,0);
   if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   intro.addView(title);header.addView(intro,FULL,AUTO);body.addView(header,FULL,AUTO);
-  item(body,0,0xffb59aff,t("История просмотров","Watch history"),
-   t("Ищи ролик по слову из описания или нику. Включается в настройках мода, хранится только на телефоне.","Find a video by a caption word or handle. Turn it on in mod settings, it stays on your phone."));
-  item(body,3,0xffffc378,t("Кто пропал из подписчиков","Who stopped following"),
-   t("И кто не подписан в ответ. Проверка по кнопке, список сравнивается с прошлым.","And who doesn't follow back. Runs when you tap, compared with the previous check."));
-  item(body,1,PINK,t("Картинка со сэкономленным временем","Saved time as a picture"),
-   t("Автопропуск рекламы → «Поделиться».","Ad skip → Share."));
-  item(body,2,AQUA,t("Меньше работы в фоне","Less work in the background"),
-   t("Свёрнутый TikTok больше не распознаёт речь. Из-за этого телефон мог закрывать приложение.","Speech recognition stops when TikTok is minimised. It could make the phone close the app."));
+  item(body,0,0xffffc378,t("Сколько осталось огоньку","Time left on a streak"),
+   t("Рядом с серым огоньком видно, через сколько он потухнет. Рядом с потухшим, сколько его ещё можно вернуть. Все сроки в календаре огоньков.","A grey flame shows when it goes out, a dead one shows how long you can still restore it. The streak calendar has them all."));
+  item(body,3,AQUA,t("Диктовка в чате","Dictation in chats"),
+   t("Нажми на микрофон в поле ввода и говори, мод напишет текст. Работает без интернета, понимает русскую речь.","Tap the microphone in the input and speak. Works offline, understands Russian speech."));
+  item(body,1,PINK,t("Выбор рекламы","Choose which ads to skip"),
+   t("VPN, казино, кейсы, магазины и другое. Настройки → «Какую рекламу пропускать».","VPNs, casinos, cases, shops and more. Settings → Which ads to skip."));
   LinearLayout actions=column();actions.setPadding(dp(22),dp(14),dp(22),dp(21));
   Button ok=new Button(a);ok.setAllCaps(false);ok.setText(t("Понятно","Got it"));ok.setTextSize(16);
   ok.setTextColor(Color.WHITE);ok.setTypeface(Typeface.DEFAULT_BOLD);ok.setStateListAnimator(null);
