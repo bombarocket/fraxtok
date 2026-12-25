@@ -1,0 +1,1 @@
+# FraxTok shared ad list: video id, start, end (tenths of a second), kind

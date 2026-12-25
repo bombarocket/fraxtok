@@ -51,6 +51,16 @@ public class SkipPolicyTest {
   check(loud[0].clear&&loud[0].confidence>=.9,"skip-all promotes a confident unverified mark to automatic");
   check(!loud[1].clear,"skip-all keeps weak marks manual");
   p.reset("z");check(p.update("z",10020,30000,1000,loud,true)!=null,"skip-all auto-skips a local speech mark");
+  SkipPolicy.Segment[] one={a};
+  p.reset("loop");p.update("loop",9900,30000,1000,one,true);check(p.update("loop",10050,30000,1150,one,true)==a,"first round skips");p.skipped(a.start);p.noteAutoSeek(a.end,1160);
+  p.update("loop",15050,30000,1300,one,true);p.update("loop",29900,30000,16150,one,true);p.update("loop",100,30000,16350,one,true);
+  p.update("loop",9950,30000,26200,one,true);check(p.update("loop",10050,30000,26300,one,true)==a,"second round skips too");
+  p.suppress(a.start);p.update("loop",29900,30000,46150,one,true);p.update("loop",50,30000,46300,one,true);p.update("loop",9950,30000,56200,one,true);
+  check(p.update("loop",10050,30000,56300,one,true)==null,"undo holds on the next round");
+  p.reset("loop-late");p.update("loop-late",16000,30000,1000,one,true);p.update("loop-late",29900,30000,14900,one,true);p.update("loop-late",100,30000,15100,one,true);p.update("loop-late",9950,30000,24950,one,true);
+  check(p.update("loop-late",10050,30000,25050,one,true)==a,"a mark that came after the ad works on the next round");
+  p.reset("back");p.update("back",16000,30000,1000,one,true);p.update("back",9000,30000,1100,one,true);p.update("back",9950,30000,2050,one,true);
+  check(p.update("back",10050,30000,2150,one,true)==null,"rewinding to the ad by hand is not a new round");
   System.out.println("PASS: "+checks+" playback policy checks");
  }
 }

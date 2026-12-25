@@ -76,7 +76,7 @@ public final class Bridge {
  }
  private static synchronized void initialize(Application app,Context base){
   if(initialized)return;
-  try{context=base.getApplicationContext();if(context==null)context=base;prefs=context.getSharedPreferences("ttmod_ai_skip",0);initialized=true;Updater.initNotes();TempFiles.startSweep(context);
+  try{context=base.getApplicationContext();if(context==null)context=base;prefs=context.getSharedPreferences("ttmod_ai_skip",0);Core.prefs=prefs;initialized=true;Updater.initNotes();TempFiles.startSweep(context);
    if(!prefs.getBoolean("data_saver_v1",false))prefs.edit().putInt("ahead",0).putBoolean("cloud_on_metered",false).putBoolean("data_saver_v1",true).apply();
    if(!prefs.getBoolean("network_auto_v7",false))prefs.edit().putInt("ahead",Math.max(1,prefs.getInt("ahead",0))).putBoolean("cloud_on_metered",true).putBoolean("economy",true).putBoolean("network_auto_v7",true).apply();
    if(!prefs.getBoolean("quota_policy_v10",false)){android.content.SharedPreferences.Editor edit=prefs.edit().putBoolean("quota_policy_v10",true).putBoolean("save_requests",true);if(!FreeModels.google(prefs.getString("model","gemini-3.1-flash-lite")))edit.putString("model","gemini-3.1-flash-lite");edit.apply();}
@@ -85,9 +85,9 @@ public final class Bridge {
    status=OfflineSpeech.selected()?I18n.t("Без API: готов к локальной речи","Offline mode: ready for local speech"):prefs.getBoolean("local_visual",true)?I18n.t("Готов к локальной проверке","Ready for local banner check"):Providers.key().isEmpty()?I18n.t("Добавь ключ выбранного сервиса","Add API key for selected provider"):I18n.t("Готов к анализу","Ready to analyze");
    registerLifecycle(app);
    Activity resumed=recoverActivity();if(resumed!=null)MAIN.post(()->Updater.onResume(resumed));
-   if(prefs.getBoolean("debug_native_checks",false))MAIN.postDelayed(NativeDiagnostics::run,1500);
+   if(prefs.getBoolean("debug_native_checks",false)){MAIN.postDelayed(NativeDiagnostics::run,1500);MAIN.postDelayed(PineNativeChecks::run,12000);}
    MAIN.postDelayed(()->Updater.check(false),4000);
-   MAIN.postDelayed(Stats::maybePing,20000);MAIN.postDelayed(OverlayProbe::maybeStart,8000);ClassLoader cl=app.getClassLoader();CrashReport.installHandler();Experiments.boot();
+   MAIN.postDelayed(Stats::maybePing,20000);AdBase.boot();MAIN.postDelayed(OverlayProbe::maybeStart,8000);ClassLoader cl=app.getClassLoader();CrashReport.installHandler();Experiments.boot();
    // Feature hooks look up TikTok classes from split dex files, which took ~2.5 s of the main thread on cold start.
    // They are not needed for the first screen, so they install on one low-priority thread once TikTok has drawn.
    MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("active",()->ActiveTime.install(cl));timed("chat-store",()->ImDb.install(cl));timed("streak",()->StreakPacer.install(cl));timed("streak-timer",()->Streaks.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("badges",()->Badges.install(cl));if(ExactDisplay.enabled())timed("display",()->ExactDisplay.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);
@@ -156,10 +156,10 @@ public final class Bridge {
    if(allowUndo)POLICY.noteAutoSeek(clampedTarget,SystemClock.elapsedRealtime());
    Method method=manager.getClass().getMethod("seek",float.class);method.setAccessible(true);method.invoke(manager,percentage);
    android.util.Log.i("AISkip","Seek "+id+" from="+from+" target="+target+" undo="+!allowUndo);
-   POLICY.suppress(segment.start);hideChip();
-   if(allowUndo){prefs.edit().putInt("skips",prefs.getInt("skips",0)+1).apply();SkipStats.skipped(from,clampedTarget);showChip("undo:"+id,I18n.t("Реклама пропущена · Вернуть","Ad skipped · Undo"),()->{
+   if(allowUndo)POLICY.skipped(segment.start);else POLICY.suppress(segment.start);hideChip();
+   if(allowUndo){prefs.edit().putInt("skips",prefs.getInt("skips",0)+1).apply();SkipStats.skipped(from,clampedTarget);MAIN.postDelayed(()->AdBase.skipped(id,duration),6000);showChip("undo:"+id,I18n.t("Реклама пропущена · Вернуть","Ad skipped · Undo"),()->{
     if(!id.equals(currentId))return;
-    POLICY.suppress(segment.start);SkipStats.undone(from,clampedTarget);
+    POLICY.suppress(segment.start);SkipStats.undone(from,clampedTarget);AdBase.undone(id);
     seek(player,id,Math.max(0,from-100),duration,segment,from,false);
     showChip("report:"+id,I18n.t("Это не реклама · Сообщить","Not an ad · Report"),
      ()->AdReport.confirm(recoverActivity(),"false_ad",id,from),5500);

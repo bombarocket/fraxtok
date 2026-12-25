@@ -7,7 +7,7 @@ public final class V38Test {
  static int n;
  static void check(boolean ok,String msg){if(!ok)throw new AssertionError(msg);n++;}
  public static void main(String[] args){
-  check(Updater.MOD_BUILD==41&&"v41".equals(Updater.MOD_VERSION),"build");
+  check(Updater.MOD_BUILD==42&&"v42".equals(Updater.MOD_VERSION),"build");
   check(Updater.shouldShowNotes(37,38)&&!Updater.shouldShowNotes(38,38)&&!Updater.shouldShowNotes(39,38),"upgrade");
   check(AdReport.validKind("missed_ad")&&AdReport.validKind("false_ad")&&!AdReport.validKind("x"),"types");
   check(!AdReport.validId(null)&&!AdReport.validId("12345678\nother")&&!AdReport.validId("123"),"id");

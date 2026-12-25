@@ -12,19 +12,27 @@ public final class SkipPolicy {
   /** Read from the evidence once and shared with copies: playback asks on every tick. */
   private final AdCategory[] kind;
   private Segment(long s,long e,double c,boolean b,String text,AdCategory[] k){start=s;end=e;confidence=c;clear=b;evidence=text;kind=k;}
+  /** A mark from the shared list: its kind is known, there is no quote to read it from. */
+  static Segment known(long s,long e,AdCategory k){return new Segment(s,e,.95,true,"",new AdCategory[]{k});}
   public AdCategory kind(){AdCategory k=kind[0];if(k==null)kind[0]=k=AdCategory.of(evidence);return k;}
   Segment with(double c,boolean b){return new Segment(start,end,c,b,evidence,kind);}
   public boolean valid(long duration){return start>=0&&end>start+800&&end<=duration+300&&confidence>=0&&confidence<=1;}
  }
  private String video=""; private long lastPosition=-1,lastTime=0,holdUntil=0,autoTarget=-1,autoSeekAt=0;
- private final Set<Long> armed=new HashSet<>(),consumed=new HashSet<>(),seen=new HashSet<>(),ready=new HashSet<>();
- public synchronized void reset(String id){video=id;lastPosition=-1;lastTime=0;holdUntil=0;autoTarget=-1;autoSeekAt=0;armed.clear();consumed.clear();seen.clear();ready.clear();}
- public synchronized void suppress(long start){consumed.add(start);}
+ private final Set<Long> armed=new HashSet<>(),consumed=new HashSet<>(),seen=new HashSet<>(),ready=new HashSet<>(),refused=new HashSet<>();
+ public synchronized void reset(String id){video=id;lastPosition=-1;lastTime=0;holdUntil=0;autoTarget=-1;autoSeekAt=0;armed.clear();consumed.clear();seen.clear();ready.clear();refused.clear();}
+ /** The user took the skip back: this mark stays off until another video is opened. */
+ public synchronized void suppress(long start){consumed.add(start);refused.add(start);}
+ public synchronized void skipped(long start){consumed.add(start);}
+ /** The video ended and started again: ads are skipped on every round. */
+ private static boolean loop(long from,long to,long duration){return duration>=5000&&from>=duration-2000&&to<=2000;}
  public synchronized void noteAutoSeek(long target,long now){autoTarget=target;autoSeekAt=now;}
  public static boolean canSeek(Segment s,long position,long duration){return s!=null&&s.valid(duration)&&position>=s.start&&position<s.end-300;}
  public synchronized Segment update(String id,long position,long duration,long now,Segment[] segments,boolean automatic){
   if(!video.equals(id))reset(id);
-  if(lastPosition>=0){
+  if(lastPosition>=0&&loop(lastPosition,position,duration)){
+   autoTarget=-1;holdUntil=0;armed.clear();seen.clear();ready.clear();consumed.clear();consumed.addAll(refused);
+  }else if(lastPosition>=0){
    long movement=position-lastPosition,elapsed=Math.max(0,now-lastTime);
    if(movement < -700 || movement > Math.max(1600,elapsed*3+700)){
     boolean expectedJump=autoTarget>=0&&now-autoSeekAt<=2500&&position>=autoTarget-1500&&position<=autoTarget+2800;

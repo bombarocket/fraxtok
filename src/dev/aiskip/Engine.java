@@ -38,7 +38,8 @@ final class Engine {
  static volatile long epoch;
  static final ConcurrentHashMap<String,SkipPolicy.Segment[]> localFound=new ConcurrentHashMap<>();static final Set<String> localRunning=Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
  /** Cloud marks win where both overlap; local banners found earlier stay usable while the cloud is still working or offline. */
- static Result get(String id){Result r=results.get(id);SkipPolicy.Segment[] local=localFound.get(id);if(local==null||local.length==0)return r;if(r==null)return new Result(local,I18n.t("Локально: баннер","Local: banner"));return new Result(combineLocal(local,r.segments),r.model);}
+ static Result get(String id){Result r=own(id);SkipPolicy.Segment[] shared=AdBase.marks(id);if(shared.length==0)return r;if(r==null||r.segments.length==0)return new Result(shared,I18n.t("Общая база","Shared list"));return new Result(combineLocal(shared,r.segments),r.model);}
+ static Result own(String id){Result r=results.get(id);SkipPolicy.Segment[] local=localFound.get(id);if(local==null||local.length==0)return r;if(r==null)return new Result(local,I18n.t("Локально: баннер","Local: banner"));return new Result(combineLocal(local,r.segments),r.model);}
  static boolean online(){try{android.net.ConnectivityManager cm=(android.net.ConnectivityManager)Bridge.context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);if(cm==null)return true;android.net.Network n=cm.getActiveNetwork();if(n==null)return false;android.net.NetworkCapabilities c=cm.getNetworkCapabilities(n);return c!=null&&c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);}catch(Throwable t){return true;}}
  /** Local banner pass next to the cloud request: player cache first, else the file the cloud path keeps. Results appear as soon as each banner is confirmed. */
  static SkipPolicy.Segment[] localMarks(JSONArray arr)throws JSONException{SkipPolicy.Segment[] marks=new SkipPolicy.Segment[arr.length()];for(int i=0;i<arr.length();i++){JSONObject x=arr.getJSONObject(i);marks[i]=new SkipPolicy.Segment(Math.round(x.getDouble("start")*1000),Math.round(x.getDouble("end")*1000),x.optDouble("confidence",.9),x.optBoolean("boundary_clear",true),x.optString("commercial_evidence"));}return marks;}
@@ -89,7 +90,7 @@ final class Engine {
    if(found>=0)for(int i=found+1;i<feed.size()&&list.size()<ahead+1;i++)list.add(feed.get(i));
    Set<String> wanted=new HashSet<>();for(Object x:list)if(x!=null)wanted.add(String.valueOf(Bridge.call(x,"getAid")));wantedIds=Collections.unmodifiableSet(wanted);
    for(Task task:jobs.values())if(!wanted.contains(task.id)){task.cancel();if(workers.remove(task)&&jobs.remove(task.id,task))pending.remove(task.id);}
-   for(Object x:list){Video v=video(x);if(v!=null&&!completed.contains(v.id)&&(v.id.equals(id)||!warmed.contains(v.id)))enqueue(v);}
+   for(Object x:list){Video v=video(x);if(v!=null&&!completed.contains(v.id)&&(!AdBase.has(v.id)||forceRetry.contains(v.id))&&(v.id.equals(id)||!warmed.contains(v.id)))enqueue(v);}
    prioritize(id);
   }catch(Throwable t){Bridge.status=I18n.t("Не удалось получить очередь роликов","Could not read feed queue");}
  }

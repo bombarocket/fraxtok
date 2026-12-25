@@ -83,6 +83,14 @@ final class ModUi {
   });
   return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,kind.title(),kind.icon,!kind.off(AdCategory.off()),proxy);
  }
+ static View shareToggle(Activity a,Object theme)throws Exception{
+  Class<?> listener=Class.forName("Z.gi",true,theme.getClass().getClassLoader());
+  Object proxy=java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(),new Class<?>[]{listener},(p,m,args)->{
+   if(m.getName().equals("a")){Bridge.prefs.edit().putInt(AdBase.SHARE,(Boolean)args[0]?1:2).apply();return null;}
+   switch(m.getName()){case "hashCode":return System.identityHashCode(p);case "equals":return p==args[0];case "toString":return "FraxTok share";default:return null;}
+  });
+  return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,I18n.t("Делиться найденной рекламой","Share ads I find"),"ic_share",Bridge.prefs.getInt(AdBase.SHARE,0)==1,proxy);
+ }
  static String kindSummary(){int n=AdCategory.count(AdCategory.off()),all=AdCategory.values().length;return n==all?I18n.t("Все","All"):n+I18n.t(" из "," of ")+all;}
  static void kinds(Activity a,Object theme,LinearLayout body,TextView summary){try{
   heading(a,theme,body,I18n.t("Пропускать автоматически","Skip automatically"));LinearLayout card=card(theme);body.addView(card);
@@ -200,6 +208,8 @@ final class ModUi {
       top.addView(row(theme,"ic_ads",I18n.t("Какую рекламу пропускать","Which ads to skip"),kinds,()->openPage(a,theme,I18n.t("Какую рекламу пропускать","Which ads to skip"),b->kinds(a,theme,b,kinds))));
       top.addView(toggle(a,theme,I18n.t("Отмечать рекламу на шкале","Show ad markers on timeline"),"marks",true));
       top.addView(toggle(a,theme,I18n.t("Кнопка «Сообщить» на паузе","«Report» button on pause"),"report_chip",true));
+      top.addView(toggle(a,theme,I18n.t("Общая база рекламы","Shared ad list"),"ad_base",true));
+      top.addView(shareToggle(a,theme));
       top.addView(row(theme,"ic_settings",I18n.t("Все настройки","All settings"),null,()->openPage(a,theme,I18n.t("Все настройки","All settings"),b->adSkip(a,theme,b,true))));
       note(a,theme,body,I18n.t("Мод не нашёл рекламу? Поставь видео на паузу на рекламе: внизу появится кнопка «Тут реклама? Сообщить».","Missed an ad? Pause the video on it and tap «Report»."));
       heading(a,theme,body,I18n.t("Статистика","Statistics"));LinearLayout st=card(theme);body.addView(st);

@@ -26,7 +26,7 @@ public final class PineBridge {
    if(!top.canyie.pine.enhances.PineEnhances.enableDelayHook())throw new IllegalStateException("Safe delayed class hooks unavailable");
    for(String name:new String[]{"com.bytedance.common.jato.scheduler.ClassVisiblyInitializedOpt","com.bytedance.common.jato.scheduler.ClassVisiblyInitializedOptV2"})try{Class<?> type=Class.forName(name,false,PineBridge.class.getClassLoader());for(Method method:type.getDeclaredMethods())if(method.getName().equals("enable")&&Modifier.isNative(method.getModifiers())){Class<?> result=method.getReturnType();Pine.hook(method,new MethodHook(){@Override public void beforeCall(Pine.CallFrame frame){frame.setResult(result==boolean.class?Boolean.FALSE:result==int.class?Integer.valueOf(0):null);}});android.util.Log.i(TAG,"Disabled conflicting class-linker optimization: "+type.getSimpleName());}}catch(ClassNotFoundException absent){}
    initialized=true;android.util.Log.i(TAG,"Pine runtime initialized with delayed static hooks");
-   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{trace=Bridge.prefs!=null&&Bridge.prefs.getBoolean("debug_hook_trace",false);PineNativeChecks.run();},12000);
+   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->trace=Core.prefs!=null&&Core.prefs.getBoolean("debug_hook_trace",false),12000);
    return true;
   }catch(Throwable error){android.util.Log.e(TAG,"Pine initialization failed",error);return false;}
  }

@@ -28,6 +28,8 @@ Requires Android 8.0+ on arm64-v8a.
 
 Later releases from this repository install over the previous one and keep your login and settings. The mod checks for updates on start.
 
+Since v42 most updates are light: only the FraxTok module (about 300 KB) is downloaded and it is active after TikTok restarts. The file is signed with the project key; the signature is checked after the download and on every start, and without it the update is not used. If a new version fails to start three times in a row, the mod goes back to the one in the APK. The full APK is needed only when TikTok itself or the libraries change.
+
 ## Modes
 
 **No key** works right after installation. The mod reads TikTok's own subtitles and, where there are none, recognizes speech (Vosk) and banners (Tesseract) on the phone. Less accurate than with a key; the video is not sent anywhere.
@@ -74,6 +76,12 @@ In the mod settings, "Privacy & chats":
 - Streak renewal sends messages one by one with pauses.
 - Required updates: a too-old version asks to update; the APK downloads through the system downloader.
 
+## Shared ad list
+
+Since v42 the mod downloads a [list](ads/base.txt) of ads already found once a day. If a video is in it, the ad is skipped at once, without analysis. The whole list is downloaded, so nobody learns which videos you watch.
+
+Sharing your own finds is optional and asked once. If you agree, after a successful skip the project's Google Form receives the video ID, its length, the seconds and kind of the ad, and the build number. No nickname, account or phone data, up to 20 videos a day. Turn it off in the ad skipper settings. A mark enters the list after two reports.
+
 ## Privacy
 
 The API key is stored only in the app's preferences on your device. In cloud mode, video clips, captions and the description go directly to the provider you chose (`generativelanguage.googleapis.com` or `openrouter.ai`). Offline mode makes no AI requests.
@@ -88,8 +96,9 @@ Using a modified client is against TikTok's terms and may get an account restric
 
 ## Source
 
-- `src/dev/aiskip/` — the module: analysis (`Engine`), speech rules (`SpeechOffers`), model quote checks (`OfferProof`), banner OCR (`LocalVisual`, `LocalEvidence`), banner repeats (`BannerClone`), skip logic (`SkipPolicy`), UI (`ModUi`, `Timeline`), updater (`Updater`);
+- `src/dev/aiskip/` — the module: analysis (`Engine`), speech rules (`SpeechOffers`), model quote checks (`OfferProof`), banner OCR (`LocalVisual`, `LocalEvidence`), banner repeats (`BannerClone`), skip logic (`SkipPolicy`), UI (`ModUi`, `Timeline`), updates (`Updater`, `LightUpdate`, `Patch`, `Gate`), shared list (`AdBase`);
 - `patcher/` — the DEX patch that loads the module into the app;
+- `tools/` — builds and signs light updates, `ads/` — the ad list and the script that builds it;
 - `tests/` — unit tests and the speech detector benchmark.
 
 TikTok's own code is not in this repository; the built APK is published in Releases only. Tests compile against `android.jar` (API 36) plus the module's dependencies (Vosk, JNA, tess-two, isoparser); each test class has its own `main`.

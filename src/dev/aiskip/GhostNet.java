@@ -28,7 +28,7 @@ final class GhostNet {
    path=request.getMethod("getPath");
    Method create=interceptor.getDeclaredMethod("com_bytedance_retrofit2_CallServerInterceptor_com_ss_android_ugc_aweme_feed_lancet_NetworkUtilsLancet_createRawCall",interceptor,request);
    Pine.hook(create,new MethodHook(){@Override public void beforeCall(Pine.CallFrame frame){
-    try{Object r=frame.args[1];if(r==null)return;String p=(String)path.invoke(r);if(Bridge.prefs!=null&&Bridge.prefs.getBoolean("debug_net_paths",false))android.util.Log.i(TAG,"NET "+p);
+    try{Object r=frame.args[1];if(r==null)return;String p=(String)path.invoke(r);if(Core.prefs!=null&&Core.prefs.getBoolean("debug_net_paths",false))android.util.Log.i(TAG,"NET "+p);
      if(p!=null&&blocked(p)){if(!analytics(p))android.util.Log.i(TAG,"Ghost mode blocked request "+p);frame.setThrowable(new java.io.IOException("ttmod ghost mode: blocked "+p));}}
     catch(Throwable ignored){}
    }});
@@ -43,7 +43,7 @@ final class GhostNet {
 
  static boolean blocked(String p){
   // Only the three report endpoints can ever be blocked; skip reflection for every other request.
-  if(analytics(p))return Bridge.prefs!=null&&Bridge.prefs.getBoolean("exp_block_analytics",false);
+  if(analytics(p))return Core.prefs!=null&&Core.prefs.getBoolean("exp_block_analytics",false);
   if(!p.endsWith("/activity_status/report")&&!p.endsWith("/view_record/add/v1")&&!p.endsWith("/story/view/report/v1"))return false;
   try{return (Boolean)decide.invoke(null,owner,p);}catch(Throwable error){return false;}
  }

@@ -57,12 +57,12 @@ final class WhatsNew {
   title.setLetterSpacing(-.035f);title.setPadding(0,dp(10),0,0);
   if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   intro.addView(title);header.addView(intro,FULL,AUTO);body.addView(header,FULL,AUTO);
-  item(body,0,0xffffc378,t("Сколько осталось огоньку","Time left on a streak"),
-   t("Рядом с серым огоньком видно, через сколько он потухнет. Рядом с потухшим, сколько его ещё можно вернуть. Все сроки в календаре огоньков.","A grey flame shows when it goes out, a dead one shows how long you can still restore it. The streak calendar has them all."));
-  item(body,3,AQUA,t("Диктовка в чате","Dictation in chats"),
-   t("Нажми на микрофон в поле ввода и говори, мод напишет текст. Работает без интернета, понимает русскую речь.","Tap the microphone in the input and speak. Works offline, understands Russian speech."));
-  item(body,1,PINK,t("Выбор рекламы","Choose which ads to skip"),
-   t("VPN, казино, кейсы, магазины и другое. Настройки → «Какую рекламу пропускать».","VPNs, casinos, cases, shops and more. Settings → Which ads to skip."));
+  item(body,4,0xffffc378,t("Лёгкие обновления","Light updates"),
+   t("Следующие версии скачиваются за секунды, переустанавливать APK не нужно. Большой файл понадобится редко.","The next versions download in seconds, with no APK to reinstall. The big file is rarely needed."));
+  item(body,1,PINK,t("Общая база рекламы","Shared ad list"),
+   t("Если рекламу в видео уже нашёл кто-то другой, у тебя она пропустится сразу. Делиться своими находками или нет, решаешь сам.","If someone has already found the ad in a video, yours is skipped at once. Sharing your own finds is up to you."));
+  item(body,5,AQUA,t("Новый значок","New icon"),
+   t("У приложения теперь свой логотип.","The app now has its own logo."));
   LinearLayout actions=column();actions.setPadding(dp(22),dp(14),dp(22),dp(21));
   Button ok=new Button(a);ok.setAllCaps(false);ok.setText(t("Понятно","Got it"));ok.setTextSize(16);
   ok.setTextColor(Color.WHITE);ok.setTypeface(Typeface.DEFAULT_BOLD);ok.setStateListAnimator(null);
@@ -112,6 +112,10 @@ final class WhatsNew {
     path.moveTo(11,15);path.quadTo(11,12,14,12);path.lineTo(28,12);path.quadTo(31,12,31,15);
     path.lineTo(31,24);path.quadTo(31,27,28,27);path.lineTo(19,27);path.lineTo(13,31);path.lineTo(13,27);
     path.quadTo(11,27,11,24);path.close();c.drawPath(path,p);c.drawLine(17,18,25,18,p);c.drawLine(17,22,22,22,p);
+   }else if(kind==4){
+    c.drawLine(21,11,21,25,p);path.moveTo(15,19);path.lineTo(21,25);path.lineTo(27,19);c.drawPath(path,p);c.drawLine(13,31,29,31,p);
+   }else if(kind==5){
+    c.drawRoundRect(11,11,31,31,6,6,p);path.moveTo(17,16);path.lineTo(23,21);path.lineTo(17,26);path.close();c.drawPath(path,p);c.drawLine(26,16,26,26,p);
    }else{
     c.drawRoundRect(11,13,31,31,4,4,p);c.drawLine(11,19,31,19,p);
     c.drawLine(16,11,16,15,p);c.drawLine(26,11,26,15,p);c.drawLine(17,25,20,28,p);c.drawLine(20,28,25,23,p);

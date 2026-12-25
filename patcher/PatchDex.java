@@ -16,12 +16,12 @@ public final class PatchDex {
   for(ClassDef c:dex.getClasses()){
    List<Method> methods=new ArrayList<>(); boolean touched=false;
    for(Method m:c.getMethods()){
-    String hook=null; List<String> types=null; int words=0;String owner="Ldev/aiskip/Bridge;";boolean atReturn=false;
+    String hook=null; List<String> types=null; int words=0;String owner="Ldev/aiskip/Gate;";boolean atReturn=false;
     if(c.getType().equals("Lcom/windukk/stable/StableBootstrap;")&&m.getName().equals("start")&&m.getParameterTypes().size()==2){hook="init";types=Arrays.asList("Landroid/app/Application;","Landroid/content/Context;");words=2;}
     if(c.getType().equals("Lcom/ss/android/ugc/aweme/feed/model/FeedItemList;")&&m.getName().equals("getItems")&&m.getParameterTypes().size()==0){hook="onFeed";types=Arrays.asList("Ljava/lang/Object;");words=1;}
     if(c.getType().equals("Lcom/ss/android/ugc/aweme/feed/controller/PlayerController;")&&m.getName().equals("onPlayProgressChange")&&m.getParameterTypes().toString().equals("[Ljava/lang/String;, J, J]")){hook="onProgress";types=Arrays.asList("Ljava/lang/Object;","Ljava/lang/String;","J","J");words=6;}
-    if(c.getType().equals("Lcom/ss/android/ugc/aweme/feed/assem/progressbar/VideoProgressBarAssem;")&&m.getName().equals("onViewCreated")&&m.getParameterTypes().toString().equals("[Landroid/view/View;]")){owner="Ldev/aiskip/Timeline;";hook="attach";types=Arrays.asList("Ljava/lang/Object;","Landroid/view/View;");words=2;}
-    if(c.getType().equals("Lcom/ss/android/ugc/aweme/feed/assem/progressbar/VideoProgressBarAssem;")&&(m.getName().equals("A4")||m.getName().equals("l4"))&&m.getParameterTypes().toString().equals("[Ljava/lang/Object;]")){owner="Ldev/aiskip/Timeline;";hook="bind";types=Arrays.asList("Ljava/lang/Object;","Ljava/lang/Object;");words=2;}
+    if(c.getType().equals("Lcom/ss/android/ugc/aweme/feed/assem/progressbar/VideoProgressBarAssem;")&&m.getName().equals("onViewCreated")&&m.getParameterTypes().toString().equals("[Landroid/view/View;]")){owner="Ldev/aiskip/Gate;";hook="attach";types=Arrays.asList("Ljava/lang/Object;","Landroid/view/View;");words=2;}
+    if(c.getType().equals("Lcom/ss/android/ugc/aweme/feed/assem/progressbar/VideoProgressBarAssem;")&&(m.getName().equals("A4")||m.getName().equals("l4"))&&m.getParameterTypes().toString().equals("[Ljava/lang/Object;]")){owner="Ldev/aiskip/Gate;";hook="bind";types=Arrays.asList("Ljava/lang/Object;","Ljava/lang/Object;");words=2;}
     if(hook!=null){
      MutableMethodImplementation impl=new MutableMethodImplementation(m.getImplementation());
      int start=impl.getRegisterCount()-words;

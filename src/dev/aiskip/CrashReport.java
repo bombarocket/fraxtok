@@ -61,4 +61,15 @@ final class CrashReport {
    if(c.getResponseCode()<400)Bridge.prefs.edit().remove("crash_report_pending").putString("crash_report_sent",body).putString("crash_report_day",day).putInt("crash_report_n",n+1).apply();
   }catch(Throwable ignored){}finally{if(c!=null)c.disconnect();}},"fraxtok-crash-report");t.setDaemon(true);t.start();
  }
+ /** Sends one report text to the form. Not for the main thread. */
+ static boolean post(String body){
+  HttpURLConnection c=null;
+  try{
+   byte[] data=(FIELD+"="+URLEncoder.encode(body,"UTF-8")).getBytes("UTF-8");
+   c=(HttpURLConnection)new URL(FORM).openConnection();c.setInstanceFollowRedirects(false);c.setDoOutput(true);c.setRequestMethod("POST");
+   c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
+   try(OutputStream o=c.getOutputStream()){o.write(data);}
+   int code=c.getResponseCode();return code>=200&&code<300;
+  }catch(Throwable e){return false;}finally{if(c!=null)c.disconnect();}
+ }
 }

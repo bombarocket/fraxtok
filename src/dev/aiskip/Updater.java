@@ -10,9 +10,10 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=41;
- static final String MOD_VERSION="v41";
+ static final int MOD_BUILD=42;
+ static final String MOD_VERSION="v42";
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
+ static final String LOCAL="http://127.0.0.1:";
  static volatile boolean checking;
  static volatile Info pending;
  static volatile int shownBuild;
@@ -21,6 +22,8 @@ final class Updater {
  static final class Info {
   final int build;final boolean required;
   final String version,apkUrl,notes;
+  /** The same build as a light update, if version.json offers one with a valid signature. */
+  Patch patch;String patchUrl="";int patchSize;
   Info(int b,String v,String u,String n){this(b,v,u,n,false);}
   Info(int b,String v,String u,String n,boolean r){build=b;version=v;apkUrl=u;notes=n;required=r;}
  }
@@ -48,7 +51,11 @@ final class Updater {
    String notes=jsonString(raw,"notes");
    if(build<=currentBuild||!apkUrl.startsWith("https://"))return null;
    if(version.isEmpty())version="v"+build;
-   return new Info(build,version,apkUrl,notes,currentBuild<jsonInt(raw,"minBuild"));
+   Info info=new Info(build,version,apkUrl,notes,currentBuild<jsonInt(raw,"minBuild"));
+   Patch p=Patch.parse(jsonInt(raw,"patchAbi")+"\n"+build+"\n"+jsonString(raw,"patchSha256").toLowerCase(Locale.US)+"\n"+jsonString(raw,"patchSig"));
+   String url=jsonString(raw,"patchUrl");
+   if(p!=null&&(url.startsWith("https://github.com/bombarocket/fraxtok/")||url.startsWith(LOCAL)&&!LightUpdate.testUrl().isEmpty())){info.patch=p;info.patchUrl=url;info.patchSize=jsonInt(raw,"patchSize");}
+   return info;
   }catch(Exception ignored){return null;}
  }
 
@@ -64,7 +71,7 @@ final class Updater {
    HttpURLConnection c=null;
    try{
     String url=Bridge.prefs.getString("update_url",DEFAULT_URL);
-    if(!url.startsWith("https://"))url=DEFAULT_URL;
+    if(!url.startsWith("https://"))url=DEFAULT_URL;String local=LightUpdate.testUrl();if(!local.isEmpty())url=local;
     String fetchUrl=url;
     if(url.equals(DEFAULT_URL))fetchUrl=url+"?t="+(manual?System.currentTimeMillis():(System.currentTimeMillis()/60000L));
     c=(HttpURLConnection)new URL(fetchUrl).openConnection();
@@ -127,7 +134,7 @@ final class Updater {
     if(Bridge.activity.get()==a&&readyActivity(a)&&pending==null&&!Bridge.prefs.getBoolean("update_required",false)
       &&(showing==null||!showing.isShowing()))showNotes(a,false);
    },1200);
-  }else if(notes==null||!notes.isShowing())Support.maybeAsk(a);
+  }else if((notes==null||!notes.isShowing())&&!AdBase.maybeAsk(a))Support.maybeAsk(a);
  }
 
  private static boolean readyActivity(Activity a){
@@ -144,14 +151,15 @@ final class Updater {
   AlertDialog open=showing;if(open!=null&&open.isShowing())return;
   try{
    if(notes!=null&&notes.isShowing())notes.dismiss();
-   String msg=(info.required?I18n.t("Эта версия мода больше не поддерживается. Чтобы TikTok работал дальше, установи обновление.\n\n","This mod version is no longer supported. Install the update to keep using TikTok.\n\n"):"")+(info.notes.isEmpty()?I18n.t("Доступна новая сборка мода.","A new mod build is available."):info.notes)+"\n\n"+I18n.t("Текущая версия: "+MOD_VERSION+" → Новая: "+info.version,"Current: "+MOD_VERSION+" → New: "+info.version);
+   String msg=(info.required?I18n.t("Эта версия мода больше не поддерживается. Чтобы TikTok работал дальше, установи обновление.\n\n","This mod version is no longer supported. Install the update to keep using TikTok.\n\n"):"")+(info.notes.isEmpty()?I18n.t("Доступна новая сборка мода.","A new mod build is available."):info.notes)+"\n\n"+I18n.t("Текущая версия: "+MOD_VERSION+" → Новая: "+info.version,"Current: "+MOD_VERSION+" → New: "+info.version)
+    +(LightUpdate.ready(info)?"\n\n"+I18n.t("Скачается "+LightUpdate.size(info.patchSize)+", переустанавливать не нужно.","Download: "+LightUpdate.size(info.patchSize)+", no reinstall needed."):"");
    AlertDialog.Builder b=new AlertDialog.Builder(a)
     .setTitle((info.required?I18n.t("Нужно обновить "+Brand.NAME+" ","Update required: "+Brand.NAME+" "):I18n.t("Обновление "+Brand.NAME+" ",Brand.NAME+" Update "))+info.version)
     .setMessage(msg)
     .setCancelable(!info.required)
-    .setPositiveButton(I18n.t("Скачать","Download"),(d,w)->{
+    .setPositiveButton(LightUpdate.ready(info)?I18n.t("Обновить","Update"):I18n.t("Скачать","Download"),(d,w)->{
      pending=info.required?info:null;
-     download(a,info);
+     if(LightUpdate.ready(info))LightUpdate.start(a,info);else download(a,info);
     });
    if(!info.required)b.setNegativeButton(I18n.t("Позже","Later"),(d,w)->{pending=null;Bridge.prefs.edit().putInt("dismissed_update_build",info.build).apply();});
    AlertDialog dialog=b.create();
