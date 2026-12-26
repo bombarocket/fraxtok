@@ -61,6 +61,18 @@ final class CrashReport {
    if(c.getResponseCode()<400)Bridge.prefs.edit().remove("crash_report_pending").putString("crash_report_sent",body).putString("crash_report_day",day).putInt("crash_report_n",n+1).apply();
   }catch(Throwable ignored){}finally{if(c!=null)c.disconnect();}},"fraxtok-crash-report");t.setDaemon(true);t.start();
  }
+ /**
+  * The base mod shows a window about the last native crash and marks it as read only when one of its buttons is
+  * pressed. Closed with "back", it came up again on every new screen. The window has been shown by now: mark it.
+  */
+ static void reportShown(){
+  Thread t=new Thread(()->{try{
+   Class<?> guard=Class.forName("com.windukk.stable.NativeCrashGuard",true,Bridge.context.getClassLoader());
+   java.util.List<?> files=(java.util.List<?>)guard.getMethod("pendingReports",android.content.Context.class).invoke(null,Bridge.context);
+   for(Object f:files)guard.getMethod("markSeen",java.io.File.class).invoke(null,f);
+   if(!files.isEmpty())android.util.Log.i("AISkip","Crash window reports marked as read: "+files.size());
+  }catch(Throwable error){android.util.Log.w("AISkip","Crash window: "+error.getClass().getSimpleName());}},"fraxtok-crash-window");t.setDaemon(true);t.start();
+ }
  /** Sends one report text to the form. Not for the main thread. */
  static boolean post(String body){
   HttpURLConnection c=null;

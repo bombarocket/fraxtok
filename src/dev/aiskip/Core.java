@@ -7,7 +7,7 @@ import android.content.SharedPreferences;
  * copy of this class, from the APK. The numbers are methods on purpose: a constant would be copied into the caller.
  */
 public final class Core {
- /** Raise when Entry, Core, Gate, PineBridge, GhostNet, FastFog, bundled libraries or assets change: older APKs then get the full APK. */
+ /** Raise when Entry, Core, Gate, PineBridge, HookStubs, HookCall, StubDex, GhostNet, FastFog, bundled libraries or assets change: older APKs then get the full APK. */
  private static final int ABI=1;
  public static volatile SharedPreferences prefs;
  private Core(){}

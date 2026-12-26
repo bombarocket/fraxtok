@@ -57,6 +57,8 @@ final class WhatsNew {
   title.setLetterSpacing(-.035f);title.setPadding(0,dp(10),0,0);
   if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   intro.addView(title);header.addView(intro,FULL,AUTO);body.addView(header,FULL,AUTO);
+  item(body,2,0xff7fd6a0,t("Меньше вылетов","Fewer crashes"),
+   t("Нашли и убрали ошибку, из-за которой TikTok мог закрыться сам. Это случалось в любой момент, без видимой причины.","We found and fixed a bug that could close TikTok at any moment, for no visible reason."));
   item(body,4,0xffffc378,t("Лёгкие обновления","Light updates"),
    t("Следующие версии скачиваются за секунды, переустанавливать APK не нужно. Большой файл понадобится редко.","The next versions download in seconds, with no APK to reinstall. The big file is rarely needed."));
   item(body,1,PINK,t("Общая база рекламы","Shared ad list"),

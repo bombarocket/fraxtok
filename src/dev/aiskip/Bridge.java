@@ -87,7 +87,7 @@ public final class Bridge {
    Activity resumed=recoverActivity();if(resumed!=null)MAIN.post(()->Updater.onResume(resumed));
    if(prefs.getBoolean("debug_native_checks",false)){MAIN.postDelayed(NativeDiagnostics::run,1500);MAIN.postDelayed(PineNativeChecks::run,12000);}
    MAIN.postDelayed(()->Updater.check(false),4000);
-   MAIN.postDelayed(Stats::maybePing,20000);AdBase.boot();MAIN.postDelayed(OverlayProbe::maybeStart,8000);ClassLoader cl=app.getClassLoader();CrashReport.installHandler();Experiments.boot();
+   MAIN.postDelayed(Stats::maybePing,20000);MAIN.postDelayed(CrashReport::reportShown,30000);AdBase.boot();MAIN.postDelayed(OverlayProbe::maybeStart,8000);ClassLoader cl=app.getClassLoader();CrashReport.installHandler();Experiments.boot();
    // Feature hooks look up TikTok classes from split dex files, which took ~2.5 s of the main thread on cold start.
    // They are not needed for the first screen, so they install on one low-priority thread once TikTok has drawn.
    MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("active",()->ActiveTime.install(cl));timed("chat-store",()->ImDb.install(cl));timed("streak",()->StreakPacer.install(cl));timed("streak-timer",()->Streaks.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("badges",()->Badges.install(cl));if(ExactDisplay.enabled())timed("display",()->ExactDisplay.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);

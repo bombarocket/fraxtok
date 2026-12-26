@@ -5,6 +5,9 @@ import java.lang.reflect.*;import java.util.*;import top.canyie.pine.*;import to
  * Pine backend for the original mod's HookBridge (its private native calls are redirected here at build time).
  * The original native engine (libttmod) guards itself and returns working-looking but inert hooks, so Pine is required.
  *
+ * Hooks go through typed stubs (HookStubs). Pine's own register bridge loses objects that the garbage collector
+ * moves and stays only as a fallback: a shape without a free stub, and Android below 8.
+ *
  * Pine's arm64 bridge trampoline takes a per-method lock until Java copies the arguments. Stock Pine waits for it
  * forever: if the holder is paused for GC in that window, a second thread entering the same method spins in native
  * code, GC never completes and the app freezes at 100% CPU. The bundled libpine.so is patched
@@ -23,12 +26,20 @@ public final class PineBridge {
   if(initialized)return true;
   try{
    PineConfig.debug=false;PineConfig.debuggable=false;Pine.ensureInitialized();
+   try{HookStubs.install(stubs());}catch(Throwable error){android.util.Log.e(TAG,"Typed stubs unavailable",error);}
    if(!top.canyie.pine.enhances.PineEnhances.enableDelayHook())throw new IllegalStateException("Safe delayed class hooks unavailable");
    for(String name:new String[]{"com.bytedance.common.jato.scheduler.ClassVisiblyInitializedOpt","com.bytedance.common.jato.scheduler.ClassVisiblyInitializedOptV2"})try{Class<?> type=Class.forName(name,false,PineBridge.class.getClassLoader());for(Method method:type.getDeclaredMethods())if(method.getName().equals("enable")&&Modifier.isNative(method.getModifiers())){Class<?> result=method.getReturnType();Pine.hook(method,new MethodHook(){@Override public void beforeCall(Pine.CallFrame frame){frame.setResult(result==boolean.class?Boolean.FALSE:result==int.class?Integer.valueOf(0):null);}});android.util.Log.i(TAG,"Disabled conflicting class-linker optimization: "+type.getSimpleName());}}catch(ClassNotFoundException absent){}
    initialized=true;android.util.Log.i(TAG,"Pine runtime initialized with delayed static hooks");
    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->trace=Core.prefs!=null&&Core.prefs.getBoolean("debug_hook_trace",false),12000);
+   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->android.util.Log.i(TAG,"Hooks: "+HookStubs.counts()),30000);
    return true;
   }catch(Throwable error){android.util.Log.e(TAG,"Pine initialization failed",error);return false;}
+ }
+ private static byte[] stubs()throws java.io.IOException{
+  try(java.io.InputStream in=PineBridge.class.getClassLoader().getResourceAsStream("assets/ai-skip-runtime/stubs.dex")){
+   if(in==null)throw new java.io.FileNotFoundException("stubs.dex");
+   java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream(1<<17);byte[] part=new byte[1<<15];for(int n;(n=in.read(part))>0;)out.write(part,0,n);return out.toByteArray();
+  }
  }
  private static int deferTries;
  /**

@@ -107,4 +107,4 @@ Found an ad that was missed, or a false skip? Open an [issue](https://github.com
 
 ## License
 
-[MIT](LICENSE) for the module and patcher code in this repository. The TikTok You base mod belongs to its authors. The build bundles [Pine](https://github.com/canyie/pine) (Anti 996 License) with a bounded lock wait in its arm64 bridge, see `patcher/pine-fraxtok.patch`.
+[MIT](LICENSE) for the module and patcher code in this repository. The TikTok You base mod belongs to its authors. The build bundles [Pine](https://github.com/canyie/pine) (Anti 996 License) with a bounded lock wait in its arm64 bridge, see `patcher/pine-fraxtok.patch`. Hooks go through stubs with the method's own signature (`HookStubs.java`, `patcher/stubs`), not through Pine's bridge.

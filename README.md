@@ -113,4 +113,4 @@ FraxTok — не официальная сборка TikTok You и не связ
 
 ## Лицензия
 
-[MIT](LICENSE) — для кода модуля и патчера в этом репозитории. Базовый мод TikTok You принадлежит его авторам. В сборку входит [Pine](https://github.com/canyie/pine) (Anti 996 License) с исправленным ожиданием блокировки в мосте arm64, см. `patcher/pine-fraxtok.patch`.
+[MIT](LICENSE) — для кода модуля и патчера в этом репозитории. Базовый мод TikTok You принадлежит его авторам. В сборку входит [Pine](https://github.com/canyie/pine) (Anti 996 License) с исправленным ожиданием блокировки в мосте arm64, см. `patcher/pine-fraxtok.patch`. Сами перехваты идут через переходники с сигнатурой метода (`HookStubs.java`, `patcher/stubs`), а не через мост Pine.
