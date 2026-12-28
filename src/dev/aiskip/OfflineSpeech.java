@@ -60,10 +60,15 @@ final class OfflineSpeech {
   }finally{LOCK.unlock();}
  }
  static SkipPolicy.Segment[] scan(Context context,File source,long duration,long position,Control control)throws Exception{return scan(context,source,duration,position,"",null,control);}
+ /** The recognizer takes about 200 MB. Starting it close to the system's own limit gets TikTok killed on 4 GB phones. */
+ static long needed(long threshold){return Math.max(300L*1024*1024,threshold+200L*1024*1024);}
+ /** Phones sold as 4 GB and less: one heavy check at a time. */
+ static boolean weak(Context context){ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();((ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(mem);return weak(mem.totalMem);}
+ static boolean weak(long totalMem){return totalMem>0&&totalMem<4300L*1024*1024;}
  static SkipPolicy.Segment[] scan(Context context,File source,long duration,long position,String description,List<SpeechOffers.Word> captions,Control control)throws Exception{
   while(!LOCK.tryLock(100,java.util.concurrent.TimeUnit.MILLISECONDS))control.check();
   long started=SystemClock.elapsedRealtime();try{
-   control.check();ActivityManager manager=(ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();manager.getMemoryInfo(mem);if(mem.lowMemory||mem.availMem<300L*1024*1024)throw new Unavailable(I18n.t("Мало свободной памяти для локальной речи; облако не включалось","Not enough free RAM for local speech; cloud skipped"));
+   control.check();ActivityManager manager=(ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();manager.getMemoryInfo(mem);if(mem.lowMemory||mem.availMem<needed(mem.threshold))throw new Unavailable(I18n.t("Мало свободной памяти для локальной речи; облако не включалось","Not enough free RAM for local speech; cloud skipped"));
    lastVtt="";List<String> anchors=VideoHints.anchors(description);
    if(captions!=null&&CaptionSpeech.gaps(captions,duration/1000.0).isEmpty()){SkipPolicy.Segment[] ready=segments(SpeechOffers.find(captions,anchors),duration);control.found(ready);return ready;}
    SpeechPcm.RmsTracker rms=new SpeechPcm.RmsTracker(duration/1000.0);

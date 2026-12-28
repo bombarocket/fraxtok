@@ -8,7 +8,8 @@ import java.net.URLEncoder;
 /**
  * Crash reports. After an abnormal exit the next start sends one short report to the project's Google Form.
  * Whitelist only: exit kind, mod build, Android version, phone model, exception class and stack frame names
- * (class.method:line). Never the exception message, nick, uid, chats, tokens or keys. At most 5 a day.
+ * (class.method:line). For a freeze, the same names from the main thread of Android's own trace. Never the exception
+ * message, nick, uid, chats, tokens or keys. At most 5 a day.
  * Always on: crashes can't be fixed if nobody sees them. The text that was sent is shown in the settings.
  */
 final class CrashReport {
@@ -35,6 +36,37 @@ final class CrashReport {
   return s.length()>3500?s.substring(0,3500):s.toString();
  }
 
+ private static final java.util.regex.Pattern FRAME=java.util.regex.Pattern.compile("\\s*at ([\\w.$<>-]{3,200})\\((?:[^:()]*:(-?\\d{1,7})|[^()]*)\\)"),
+  NATIVE=java.util.regex.Pattern.compile("\\s*native: #\\d+ pc [0-9a-f]+\\s+\\S*/([\\w.+-]{3,60})[ !].*"),LOCK=java.util.regex.Pattern.compile("\\s*- waiting to lock <[^>]*> \\(a ([\\w.$]{3,200})\\).*");
+ /** Where the main thread stood when Android reported a freeze: names only, everything else in the trace is dropped. */
+ /** Under load Android saves another kind of trace: native frames, the main thread is the one whose id is the process id. */
+ private static final java.util.regex.Pattern PID=java.util.regex.Pattern.compile("----- pid (\\d+) at .*"),TID=java.util.regex.Pattern.compile("\".*\" sysTid=(\\d+)\\s*");
+ private static final java.util.regex.Pattern RAW=java.util.regex.Pattern.compile("\\s*#\\d+ pc [0-9a-f]+\\s+(.*)"),RAW_JAVA=java.util.regex.Pattern.compile(" \\(([\\w$<>]+(?:\\.[\\w$<>]+)+)(?:\\+\\d+)?\\)"),RAW_LIB=java.util.regex.Pattern.compile("/([\\w.+-]+\\.so)[! ].*");
+ static String freeze(java.io.Reader trace)throws java.io.IOException{
+  java.io.BufferedReader r=new java.io.BufferedReader(trace);StringBuilder s=new StringBuilder();String line;boolean main=false;String pid=null,last="";int java=0,lib=0,n=0;
+  while((line=r.readLine())!=null&&n++<200000){
+   if(!main){
+    java.util.regex.Matcher id=PID.matcher(line);if(id.matches()){pid=id.group(1);continue;}
+    main=line.startsWith("\"main\" ");if(!main&&pid!=null){id=TID.matcher(line);main=id.matches()&&id.group(1).equals(pid);}
+    continue;
+   }
+   if(line.trim().isEmpty())break;
+   java.util.regex.Matcher m=RAW.matcher(line);
+   if(m.matches()){
+    String rest=m.group(1);m=RAW_JAVA.matcher(rest);
+    if(m.find()){if(java++<25)s.append("  at ").append(m.group(1)).append('\n');continue;}
+    int slash=rest.indexOf('(');String path=slash<0?rest+" ":rest.substring(0,slash);m=RAW_LIB.matcher(path.substring(Math.max(0,path.lastIndexOf('/',path.indexOf(".so")<0?0:path.indexOf(".so")))));
+    if(m.matches()&&!m.group(1).equals(last)&&lib++<6)s.append("  lib ").append(last=m.group(1)).append('\n');
+    continue;
+   }
+   m=FRAME.matcher(line);
+   if(m.matches()){if(java++<25)s.append("  at ").append(m.group(1)).append(m.group(2)==null?"":":"+m.group(2)).append('\n');continue;}
+   m=NATIVE.matcher(line);if(m.matches()){if(lib++<6)s.append("  lib ").append(m.group(1)).append('\n');continue;}
+   m=LOCK.matcher(line);if(m.matches())s.append("  waits for ").append(m.group(1)).append('\n');
+  }
+  return s.length()>3500?s.substring(0,3500):s.toString();
+ }
+
  static String text(String kind,int build,int sdk,String model,String stack){
   return "kind: "+kind+"\nbuild: "+build+"\nandroid: "+sdk+"\nmodel: "+model+(stack==null||stack.isEmpty()?"":"\n\n"+stack);
  }
@@ -47,6 +79,17 @@ final class CrashReport {
    String body=text(kind,build,android.os.Build.VERSION.SDK_INT,android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL,st);
    Bridge.prefs.edit().putString("crash_report_pending",body).remove("crash_stack").apply();
   }catch(Throwable ignored){}
+ }
+
+ /** Adds the place of the freeze to the waiting report. The trace is over a megabyte, so not on the main thread. */
+ static void addFreeze(android.app.ApplicationExitInfo x){
+  Thread t=new Thread(()->{
+   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+   try(java.io.InputStream in=x.getTraceInputStream()){
+    if(in==null)return;String place=freeze(new java.io.InputStreamReader(in,"UTF-8")),body=Bridge.prefs.getString("crash_report_pending","");
+    if(!place.isEmpty()&&body.startsWith("kind: anr\n")&&!body.contains("\n\n"))Bridge.prefs.edit().putString("crash_report_pending",body+"\n\n"+place).apply();
+   }catch(Throwable e){android.util.Log.w("AISkip","Freeze trace: "+e.getClass().getSimpleName());}
+  },"fraxtok-freeze-trace");t.setDaemon(true);t.start();
  }
 
  static void sendPending(){

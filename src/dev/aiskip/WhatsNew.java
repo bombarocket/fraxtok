@@ -57,14 +57,12 @@ final class WhatsNew {
   title.setLetterSpacing(-.035f);title.setPadding(0,dp(10),0,0);
   if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   intro.addView(title);header.addView(intro,FULL,AUTO);body.addView(header,FULL,AUTO);
-  item(body,2,0xff7fd6a0,t("Меньше вылетов","Fewer crashes"),
-   t("Нашли и убрали ошибку, из-за которой TikTok мог закрыться сам. Это случалось в любой момент, без видимой причины.","We found and fixed a bug that could close TikTok at any moment, for no visible reason."));
-  item(body,4,0xffffc378,t("Лёгкие обновления","Light updates"),
-   t("Следующие версии скачиваются за секунды, переустанавливать APK не нужно. Большой файл понадобится редко.","The next versions download in seconds, with no APK to reinstall. The big file is rarely needed."));
-  item(body,1,PINK,t("Общая база рекламы","Shared ad list"),
-   t("Если рекламу в видео уже нашёл кто-то другой, у тебя она пропустится сразу. Делиться своими находками или нет, решаешь сам.","If someone has already found the ad in a video, yours is skipped at once. Sharing your own finds is up to you."));
-  item(body,5,AQUA,t("Новый значок","New icon"),
-   t("У приложения теперь свой логотип.","The app now has its own logo."));
+  item(body,4,0xffffc378,t("Обновления видно сразу","Updates show up at once"),
+   t("Окно появится при входе в TikTok. Заходить в настройки мода и проверять самому не нужно.","The window appears when you open TikTok. No need to check in the mod settings."));
+  item(body,0,0xff47e6df,t("Меньше нагрузки на телефон","Less load on the phone"),
+   t("Исправлен цикл, который мог грузить процессор, даже когда TikTok свёрнут. На слабых телефонах проверки идут по очереди.","Fixed a loop that could keep the processor busy even with TikTok in the background. On weak phones checks run one at a time."));
+  item(body,1,0xffff5476,t("Находит больше рекламы","Finds more ads"),
+   t("Добавлены фразы из ваших отчётов: магазины скинов, донат, VPN, боты в Telegram.","Added lines from your reports: skin shops, top-ups, VPN, Telegram bots."));
   LinearLayout actions=column();actions.setPadding(dp(22),dp(14),dp(22),dp(21));
   Button ok=new Button(a);ok.setAllCaps(false);ok.setText(t("Понятно","Got it"));ok.setTextSize(16);
   ok.setTextColor(Color.WHITE);ok.setTypeface(Typeface.DEFAULT_BOLD);ok.setStateListAnimator(null);

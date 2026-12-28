@@ -16,6 +16,7 @@ public final class Gate {
  private Gate(){}
 
  public static void init(Application app,Context base){
+  releaseStartWait(app);
   Entry e=entry;if(e==null)e=start(app,base);
   e.init(app,base);
  }
@@ -23,6 +24,19 @@ public final class Gate {
  public static void onProgress(Object player,String source,long position,long duration){Entry e=entry;if(e!=null)e.progress(player,source,position,duration);}
  public static void attach(Object assem,View view){Entry e=entry;if(e!=null)e.attach(assem,view);}
  public static void bind(Object assem,Object item){Entry e=entry;if(e!=null)e.bind(assem,item);}
+
+ /**
+  * Two of TikTok's start tasks (PreloaderInAppInit.LJIIZILJ) wait in an empty loop for a static long (X.02mk.LJIIL)
+  * that attachBaseContext sets right after the mod has started. PatchStartFlag makes the field volatile, so the loop
+  * always ends; setting it here, before the module is loaded, keeps two cores free during the start. A light update
+  * loaded first once left both tasks spinning for good. attachBaseContext writes its own timestamp afterwards.
+  */
+ private static void releaseStartWait(Application app){
+  try{
+   java.lang.reflect.Field f=Class.forName("X.02mk",true,app.getClassLoader()).getDeclaredField("LJIIL");f.setAccessible(true);
+   if(f.getType()==long.class&&f.getLong(null)==0L)f.setLong(null,SystemClock.uptimeMillis());
+  }catch(Throwable ignored){}
+ }
 
  private static synchronized Entry start(Application app,Context c){
   if(entry!=null)return entry;

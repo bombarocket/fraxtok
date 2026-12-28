@@ -48,7 +48,7 @@ final class Experiments {
    for(ApplicationExitInfo x:am.getHistoricalProcessExitReasons(Bridge.context.getPackageName(),0,1)){
     String why=exitName(x.getReason());if(why==null)return;
     long when=x.getTimestamp();if(when<=Bridge.prefs.getLong("last_exit_time",0))return;
-    String d=x.getDescription();CrashReport.maybeSend(exitKind(x.getReason())+("other".equals(exitKind(x.getReason()))?" reason="+x.getReason()+(d!=null&&d.matches("[A-Za-z ]{1,60}")?" ("+d+")":""):""),when,build);Bridge.prefs.edit().putString("crash_ping",exitKind(x.getReason())).putString("last_exit",why+" · "+(x.getPss()/1024)+" MB").putLong("last_exit_time",when).apply();
+    String d=x.getDescription();CrashReport.maybeSend(exitKind(x.getReason())+("other".equals(exitKind(x.getReason()))?" reason="+x.getReason()+(d!=null&&d.matches("[A-Za-z ]{1,60}")?" ("+d+")":""):""),when,build);if(x.getReason()==ApplicationExitInfo.REASON_ANR)CrashReport.addFreeze(x);Bridge.prefs.edit().putString("crash_ping",exitKind(x.getReason())).putString("last_exit",why+" · "+(x.getPss()/1024)+" MB").putLong("last_exit_time",when).apply();
    }
   }catch(Throwable ignored){}
  }

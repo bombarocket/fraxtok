@@ -88,7 +88,7 @@ The API key is stored only in the app's preferences on your device. In cloud mod
 
 Once a day the mod downloads an empty `ping.txt` from this repository's `stats` release. GitHub counts downloads, so the counter's daily growth shows roughly how many installs are active. No identifiers or data are sent; turn it off with "Anonymous usage count" in the ad skipper settings.
 
-Crash reports (since v35, always on): after a crash the next launch sends the crash type, build number, Android version, phone model and class/method names from the stack to the project's Google Form. No usernames, chats, tokens or keys. Up to 5 a day.
+Crash reports (since v35, always on): after a crash the next launch sends the crash type, build number, Android version, phone model and class/method names from the stack to the project's Google Form. Since v44 a freeze report also says where the main thread stopped, again only class, method and library names. No usernames, chats, tokens or keys. Up to 5 a day.
 
 Every release APK is scanned for API keys and the signing key before it is published.
 

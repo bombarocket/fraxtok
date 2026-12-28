@@ -10,14 +10,27 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=42;
- static final String MOD_VERSION="v42";
+ static final int MOD_BUILD=44;
+ static final String MOD_VERSION="v44";
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
  static final String LOCAL="http://127.0.0.1:";
  static volatile boolean checking;
  static volatile Info pending;
  static volatile int shownBuild;
  static volatile AlertDialog showing;
+ private static boolean shownRequired,restored;
+ /** The last answer that offered an update, so the window appears at the next start before the network answers. */
+ private static final String BODY="update_body",LATER="dismissed_update_at";
+ static final long EVERY=10*60000L,REMIND=24*3600000L;
+ static boolean due(long now,long last){return last<=0||now<last||now-last>=EVERY;}
+ /** "Later" hides a build for a day. */
+ static boolean snoozed(int build,int dismissed,long at,long now){return build<=dismissed&&now>=at&&now-at<REMIND;}
+ private static boolean snoozed(Info i){return !i.required&&snoozed(i.build,Bridge.prefs.getInt("dismissed_update_build",0),Bridge.prefs.getLong(LATER,0),System.currentTimeMillis());}
+ private static void restore(){
+  if(restored||Bridge.prefs==null)return;restored=true;
+  Info i=parse(Bridge.prefs.getString(BODY,""),MOD_BUILD);
+  if(i!=null&&pending==null&&(i.required||Bridge.prefs.getBoolean("auto_update_check",true))&&!snoozed(i))pending=i;
+ }
 
  static final class Info {
   final int build;final boolean required;
@@ -64,7 +77,7 @@ final class Updater {
   long now=System.currentTimeMillis();
   if(!manual){
    if(!Bridge.prefs.getBoolean("update_required",false)&&!Bridge.prefs.getBoolean("auto_update_check",true))return;
-   if(!Bridge.prefs.getBoolean("update_required",false)&&now-Bridge.prefs.getLong("last_update_check",0)<6L*3600000L)return;
+   if(!Bridge.prefs.getBoolean("update_required",false)&&!due(now,Bridge.prefs.getLong("last_update_check",0)))return;
   }
   checking=true;
   Thread t=new Thread(()->{
@@ -83,10 +96,12 @@ final class Updater {
     String body=Engine.read(c.getInputStream(),32*1024);
     Bridge.prefs.edit().putLong("last_update_check",System.currentTimeMillis()).apply();
     Support.remember(supportUrl(body));
-    Info info=parse(body,MOD_BUILD);Bridge.prefs.edit().putBoolean("update_required",info!=null&&info.required).apply();
+    Info info=parse(body,MOD_BUILD);Bridge.prefs.edit().putBoolean("update_required",info!=null&&info.required).putString(BODY,info==null?"":body).apply();
+    // The window may come from the saved answer. Take it down if the server no longer says the same.
+    Bridge.MAIN.post(()->{AlertDialog open=showing;if(open!=null&&open.isShowing()&&(info==null||info.build!=shownBuild||info.required!=shownRequired)){shownBuild=0;open.dismiss();}});
     if(info==null){pending=null;Activity act=Bridge.recoverActivity();android.util.Log.i("AISkipUpdater","Up to date current="+MOD_BUILD+" activity="+(act==null?"null":act.getClass().getSimpleName()));if(manual)toast(I18n.t("Установлена последняя версия ("+MOD_VERSION+")","Up to date ("+MOD_VERSION+")"));return;}
     android.util.Log.i("AISkipUpdater","Update available current="+MOD_BUILD+" remote="+info.build+" version="+info.version);
-    if(!manual&&!info.required&&info.build<=Bridge.prefs.getInt("dismissed_update_build",0))return;
+    if(!manual&&(info.build<=LightUpdate.installed||snoozed(info)))return;
     pending=info;
     Bridge.MAIN.post(()->{Activity a=Bridge.recoverActivity();android.util.Log.i("AISkipUpdater","Prompt dispatch activity="+(a==null?"null":a.getClass().getSimpleName()));prompt(a,info,manual);});
    }catch(Throwable e){
@@ -124,6 +139,7 @@ final class Updater {
  }
 
  static void onResume(Activity a){
+  restore();
   Info info=pending;
   if(info!=null&&a!=null&&!a.isFinishing()){prompt(a,info,false);return;}
   if(!readyActivity(a)||Bridge.prefs==null||Bridge.prefs.getBoolean("update_required",false))return;
@@ -161,11 +177,11 @@ final class Updater {
      pending=info.required?info:null;
      if(LightUpdate.ready(info))LightUpdate.start(a,info);else download(a,info);
     });
-   if(!info.required)b.setNegativeButton(I18n.t("Позже","Later"),(d,w)->{pending=null;Bridge.prefs.edit().putInt("dismissed_update_build",info.build).apply();});
+   if(!info.required)b.setNegativeButton(I18n.t("Позже","Later"),(d,w)->{pending=null;Bridge.prefs.edit().putInt("dismissed_update_build",info.build).putLong(LATER,System.currentTimeMillis()).apply();});
    AlertDialog dialog=b.create();
    if(info.required)dialog.setCanceledOnTouchOutside(false);
    dialog.show();showing=dialog;
-   shownBuild=info.build;
+   shownBuild=info.build;shownRequired=info.required;
    pending=info.required?info:null;
    android.util.Log.i("AISkipUpdater","Update dialog shown build="+info.build);
   }catch(Throwable t){

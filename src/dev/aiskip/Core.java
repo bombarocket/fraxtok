@@ -8,7 +8,7 @@ import android.content.SharedPreferences;
  */
 public final class Core {
  /** Raise when Entry, Core, Gate, PineBridge, HookStubs, HookCall, StubDex, GhostNet, FastFog, bundled libraries or assets change: older APKs then get the full APK. */
- private static final int ABI=1;
+ private static final int ABI=2;
  public static volatile SharedPreferences prefs;
  private Core(){}
  public static int abi(){return ABI;}

@@ -35,13 +35,15 @@ public final class LocalEvidence {
  static final java.util.regex.Pattern JUNK_DOMAIN=java.util.regex.Pattern.compile("(?iu)(?<![a-z0-9])(?!showcase|alphabet)[a-z0-9-]*(?:case|drop|skin|casino|slots|upgrade|(?:bet(?![a-z])))[a-z0-9-]*\\s?[.,]\\s?(?:gg|com|ru|net|org|pro|io|bet|win|fun|top|xyz|site|online)(?![a-z])");
  /** The call "установи", not the ordinary button or verb "установить". */
  private static final java.util.regex.Pattern INSTALL=java.util.regex.Pattern.compile("установи(?!т|л|м|в)");
+ /** "Install" next to a repository or a command line is a lesson, not an ad. */
+ private static final java.util.regex.Pattern CODE=java.util.regex.Pattern.compile("github|gitlab|claude|colab|python|npm|pip |docker|терминал|репозитор");
  public static boolean overlayOffer(String text){
   if(text==null||text.trim().length()<5)return false;
   if(known(text,true)||JUNK_DOMAIN.matcher(text).find())return true;
   String low=Normalizer.normalize(text,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT),s=compact(text);
   boolean money=PRICE.matcher(low).find()||s.contains("рубл")||s.contains("деньг")||s.contains("бонус")||s.contains("кэшб")||s.contains("кешб")||s.contains("скидк")||s.contains("промокод")||s.contains("бесплатн")||s.contains("cashback")||s.contains("bonus");
   boolean take=s.contains("забер")||s.contains("забрат")||s.contains("забир")||s.contains("получи")||s.contains("получа")||s.contains("выигр")||s.contains("вывод")||s.contains("заработ")||s.contains("дарим")||s.contains("claim");
-  boolean click=s.contains("кликн")||s.contains("взялна")||s.contains("взялана")||s.contains("купилна")||s.contains("заказална")||s.contains("скачай")||INSTALL.matcher(s).find()||s.contains("переходи")||s.contains("жмина")||s.contains("нажмина")||s.contains("заходина")||s.contains("регистрируй");
+  boolean click=s.contains("кликн")||s.contains("взялна")||s.contains("взялана")||s.contains("купилна")||s.contains("заказална")||s.contains("скачай")||INSTALL.matcher(s).find()&&!CODE.matcher(low).find()||s.contains("переходи")||s.contains("жмина")||s.contains("нажмина")||s.contains("заходина")||s.contains("регистрируй");
   int stores=0;for(String store:STORES)if(s.contains(store))stores++;
   boolean brand=false;java.util.regex.Matcher m=BRAND.matcher(low);while(m.find())if(!PLAIN.contains(m.group())){brand=true;break;}
   boolean namedVpn=QUOTED_VPN.matcher(low).find()||s.contains("глушилкаvpn")||logoVpn(Normalizer.normalize(text,Normalizer.Form.NFKC));

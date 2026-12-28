@@ -268,6 +268,8 @@ final class Engine {
      },"AI-local-ocr");
      visualThread.setDaemon(true);
      visualThread.start();
+     // On a weak phone the banner check (video decoder and OCR) and the recognizer do not run together.
+     if(OfflineSpeech.weak(Bridge.context))while(visualThread.isAlive()){visualThread.join(300);OfflineSpeech.active();}
     }
    }
    SkipPolicy.Segment[] speechMarks=new SkipPolicy.Segment[0];

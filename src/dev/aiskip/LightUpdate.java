@@ -10,6 +10,8 @@ import java.util.zip.GZIPInputStream;
 final class LightUpdate {
  private LightUpdate(){}
  private static volatile boolean busy;
+ /** Installed but not running yet: it starts with the next launch. */
+ static volatile int installed;
 
  /** Development only: version.json from this computer. The property can be set only over adb, and the signature is still required. */
  static String testUrl(){
@@ -42,7 +44,7 @@ final class LightUpdate {
       if(!Patch.hash(in,o).equals(info.patch.sha))throw new IOException("hash");o.getFD().sync();
      }
     }finally{c.disconnect();}
-    Patch.install(dir,tmp,info.patch);ok=true;
+    Patch.install(dir,tmp,info.patch);installed=info.build;ok=true;
     android.util.Log.i("AISkipUpdater","Light update "+info.build+" installed");
    }catch(Throwable e){android.util.Log.w("AISkipUpdater","Light update failed: "+e.getClass().getSimpleName()+" "+e.getMessage());}
    finally{busy=false;if(tmp!=null)tmp.delete();}

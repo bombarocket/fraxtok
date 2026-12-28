@@ -26,7 +26,7 @@ public final class Bridge {
   lifecycleRegistered=true;
   app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
    public void onActivityCreated(Activity a,Bundle b){if(activity.get()==null)activity=new WeakReference<>(a);}
-   public void onActivityStarted(Activity a){started++;backgroundSince=0;if(activity.get()==null)activity=new WeakReference<>(a);}
+   public void onActivityStarted(Activity a){if(started++==0&&backgroundSince>0)MAIN.postDelayed(()->Updater.check(false),1500);backgroundSince=0;if(activity.get()==null)activity=new WeakReference<>(a);}
    public void onActivityResumed(Activity a){backgroundSince=0;activity=new WeakReference<>(a);MAIN.post(()->{ModUi.attach(a);Updater.onResume(a);});}
    public void onActivityPaused(Activity a){if(activity.get()==a){activity=new WeakReference<>(null);hideChip();}}
    public void onActivityStopped(Activity a){if(activity.get()==a)activity=new WeakReference<>(null);if(--started<=0){started=0;backgroundSince=System.currentTimeMillis();}} public void onActivitySaveInstanceState(Activity a,Bundle b){} public void onActivityDestroyed(Activity a){}
@@ -54,25 +54,10 @@ public final class Bridge {
   return activity.get();
  }
  public static synchronized void init(Application app,Context base){
-  releaseColdBootSpin(app);
   registerLifecycle(app);
   if(!initQueued&&base!=null)Brand.skipOriginalOnboarding(base);
   if(initialized||initQueued)return;
   initQueued=true;MAIN.post(()->initialize(app,base));
- }
- /**
-  * TikTok 47.9.3 starts an AsyncTask (PreloaderInAppInit.LJIIZILJ) that busy-waits on a plain static long
-  * (X.02mk.LJIIL) which AwemeHostApplication.attachBaseContext sets right after the mod bootstrap returns.
-  * The mod bootstrap is long enough for the JIT to compile that loop with the read hoisted out of it, so the
-  * thread then spins forever at 100% of a core (seen on device: 121 s CPU, PreloaderInAppInit.LJIIZILJ).
-  * We are called first thing in the bootstrap; setting the value here lets the loop end as quickly as in stock
-  * TikTok. attachBaseContext overwrites it with its own timestamp afterwards.
-  */
- static void releaseColdBootSpin(Application app){
-  try{
-   java.lang.reflect.Field f=Class.forName("X.02mk",true,app.getClassLoader()).getDeclaredField("LJIIL");f.setAccessible(true);
-   if(f.getType()==long.class&&f.getLong(null)==0L)f.setLong(null,android.os.SystemClock.uptimeMillis());
-  }catch(Throwable ignored){}
  }
  private static synchronized void initialize(Application app,Context base){
   if(initialized)return;
