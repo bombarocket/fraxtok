@@ -1,9 +1,9 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v42/FraxTok-47.9.3.apk",
-  "sha256": "0B3C0B5C72854BAB4913D5ACA471A7B892B4B81B4CFEDAC014AF4DB4EFD25DD4",
-  "build": 42,
-  "minBuild": 42,
-  "version": "v42",
-  "notes": "Меньше вылетов, лёгкие обновления без переустановки APK, общая база рекламы. / Fewer crashes, light updates without reinstalling the APK, a shared ad list.",
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v44/FraxTok-47.9.3.apk",
+  "sha256": "2C756E97850FABBC699AC84EBAFD1DF66AD48990982F625146DCF27CC9579735",
+  "build": 44,
+  "minBuild": 44,
+  "version": "v44",
+  "notes": "Меньше нагрузки на процессор, больше найденной рекламы, окно обновления при входе в TikTok. / Lower CPU load, more ads found, update window when TikTok opens.",
   "supportUrl": "https://t.me/fraxtok"
 }
