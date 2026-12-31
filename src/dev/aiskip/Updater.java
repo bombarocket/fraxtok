@@ -10,8 +10,10 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=45;
- static final String MOD_VERSION="v45";
+ static final int MOD_BUILD=46;
+ static final String MOD_VERSION="v46";
+ /** The build the What's New window describes. A small fix does not open it again. */
+ static final int NOTES_BUILD=45;
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
  static final String LOCAL="http://127.0.0.1:";
  static volatile boolean checking;
@@ -121,14 +123,14 @@ final class Updater {
  static void initNotes(){
   if(!Bridge.prefs.contains(SEEN)){
    // v37 and older already set this migration flag. Fresh installs start at the current build.
-   int prior=Bridge.prefs.contains("local_v24")?MOD_BUILD-1:MOD_BUILD;
+   int prior=Bridge.prefs.contains("local_v24")?NOTES_BUILD-1:NOTES_BUILD;
    Bridge.prefs.edit().putInt(SEEN,prior).apply();
   }
  }
  static Dialog notes;
  static boolean showNotes(Activity a,boolean manual){
   if(notes!=null&&notes.isShowing())return true;
-  if(!manual&&!shouldShowNotes(Bridge.prefs.getInt(SEEN,MOD_BUILD),MOD_BUILD))return false;
+  if(!manual&&!shouldShowNotes(Bridge.prefs.getInt(SEEN,NOTES_BUILD),NOTES_BUILD))return false;
   try{
    notes=WhatsNew.create(a);
    notes.setOnDismissListener(d->{if(notes==d)notes=null;});
@@ -144,7 +146,7 @@ final class Updater {
   if(info!=null&&a!=null&&!a.isFinishing()){prompt(a,info,false);return;}
   if(!readyActivity(a)||Bridge.prefs==null||Bridge.prefs.getBoolean("update_required",false))return;
   if(showing!=null&&showing.isShowing())return;
-  if(shouldShowNotes(Bridge.prefs.getInt(SEEN,MOD_BUILD),MOD_BUILD)){
+  if(shouldShowNotes(Bridge.prefs.getInt(SEEN,NOTES_BUILD),NOTES_BUILD)){
    // Let the current activity draw before attaching the dialog.
    Bridge.MAIN.postDelayed(()->{
     if(Bridge.activity.get()==a&&readyActivity(a)&&pending==null&&!Bridge.prefs.getBoolean("update_required",false)

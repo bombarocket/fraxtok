@@ -26,9 +26,17 @@ final class Season {
  static void decorate(FrameLayout root,int top){decorate(root,top,true);}
  static void decorate(FrameLayout root,int top,boolean lights){
   if(root==null)return;View old=root.findViewWithTag(TAG);
-  if(!snow()){if(old!=null)root.removeView(old);return;}
+  if(!snow()){if(old!=null)((ViewGroup)old.getParent()).removeView(old);return;}
   if(old!=null)return;
-  View v=new Snow(root.getContext(),top,lights);v.setTag(TAG);root.addView(v,new FrameLayout.LayoutParams(-1,-1));
+  View v=new Snow(root.getContext(),top,lights);v.setTag(TAG);
+  // Only the header of the main page, behind the logo and the title. Pages with lists stay clean.
+  View backdrop=find(root,"Z.z6");if(backdrop==null||!(backdrop.getParent() instanceof FrameLayout))return;
+  FrameLayout host=(FrameLayout)backdrop.getParent();host.addView(v,host.indexOfChild(backdrop)+1,new FrameLayout.LayoutParams(-1,-1));
+ }
+ private static View find(View v,String name){
+  if(v.getClass().getName().equals(name))return v;
+  if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){View r=find(g.getChildAt(i),name);if(r!=null)return r;}}
+  return null;
  }
 
  // ---- streaks on New Year's Eve ----
@@ -86,13 +94,13 @@ final class Season {
  private static android.graphics.drawable.GradientDrawable round(int color,int radius){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setColor(color);g.setCornerRadius(radius);return g;}
  private static TextView text(Context c,String s,int size,int color,boolean bold){TextView t=new TextView(c);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));return t;}
 
- /** Drawn on top of the page, never takes touches. Stops by itself when the page is hidden. */
+ /** Drawn behind the content, never takes touches. Stops by itself when the page is hidden. */
  static final class Snow extends View {
   private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);private final float[] x,y,r,v,turn;private final int top;private final float d;private final long step;private final boolean lights,dark;private final Bitmap[] flakes=new Bitmap[3];private long last;
   Snow(Context c,int top,boolean lights){this(c,top,lights,(c.getResources().getConfiguration().uiMode&48)==32);}
   Snow(Context c,int top,boolean lights,boolean dark){
    super(c);this.top=top;this.lights=lights;this.dark=dark;d=Bridge.dp(c,1);setClickable(false);setFocusable(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-   boolean weak=OfflineSpeech.weak(c)||Power.saving();int n=weak?64:120;step=weak?50:33;x=new float[n];y=new float[n];r=new float[n];v=new float[n];turn=new float[n];Random k=new Random();
+   boolean weak=OfflineSpeech.weak(c)||Power.saving();int n=weak?30:55;step=weak?50:33;x=new float[n];y=new float[n];r=new float[n];v=new float[n];turn=new float[n];Random k=new Random();
    int color=dark?0xFFFFFFFF:0xFF9CC3EA;for(int i=0;i<3;i++)flakes[i]=Winter.flakeBitmap(i%2,Math.round((5+i*2.5f)*d),color);
    // Far flakes are small dots and fall slowly, near ones are real snowflakes that turn.
    for(int i=0;i<n;i++){x[i]=k.nextFloat();y[i]=k.nextFloat();boolean near=i%5<2;r[i]=near?k.nextInt(3):1f+k.nextFloat()*1.5f;v[i]=near?.05f+r[i]*.014f+k.nextFloat()*.02f:.02f+r[i]*.01f;turn[i]=k.nextFloat()*360;}

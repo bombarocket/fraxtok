@@ -157,7 +157,7 @@ final class ModUi {
    });
    if(frame instanceof ViewGroup){ViewGroup g=(ViewGroup)frame;for(int i=0;i<g.getChildCount();i++)if(g.getChildAt(i) instanceof ImageView)g.getChildAt(i).setOnClickListener(v->dialog.dismiss());}
    dialog.setContentView(frame);Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);w.setStatusBarColor(0);w.setNavigationBarColor(0);w.getDecorView().setSystemUiVisibility(a.getWindow().getDecorView().getSystemUiVisibility());}
-   dialog.show();Season.decorate(dialog.findViewById(android.R.id.content),top);if(w!=null){w.setLayout(-1,-1);boolean dark=(Boolean)Bridge.field(theme,"b");w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));}
+   dialog.show();if(w!=null){w.setLayout(-1,-1);boolean dark=(Boolean)Bridge.field(theme,"b");w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));}
   }catch(Throwable t){Toast.makeText(a,I18n.t("Не удалось открыть раздел AI","Could not open AI section"),Toast.LENGTH_SHORT).show();android.util.Log.w("AISkip","Settings page: "+t.getClass().getSimpleName());}
  }
  static Object sheet(Activity a,String title,String subtitle)throws Exception{
