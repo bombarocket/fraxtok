@@ -1,9 +1,14 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v44/FraxTok-47.9.3.apk",
-  "sha256": "2C756E97850FABBC699AC84EBAFD1DF66AD48990982F625146DCF27CC9579735",
-  "build": 44,
-  "minBuild": 44,
-  "version": "v44",
-  "notes": "Меньше нагрузки на процессор, больше найденной рекламы, окно обновления при входе в TikTok. / Lower CPU load, more ads found, update window when TikTok opens.",
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v45/FraxTok-47.9.3.apk",
+  "sha256": "A54796A6ADBC57A301338289137F2ED2B727AB0C7E8D3DC84A5C26F72A09C133",
+  "build": 45,
+  "minBuild": 45,
+  "version": "v45",
+  "notes": "Итоги года, выбор для кнопки «Друзья», тихие сохранения, поиск рекламы начинается раньше. / Year recap, a choice for the Friends button, quiet saves, ad search starts earlier.",
+  "patchUrl": "https://github.com/bombarocket/fraxtok/releases/download/v45/FraxTok-v45-module.gz",
+  "patchAbi": 2,
+  "patchSize": 333065,
+  "patchSha256": "46f877962eaadafa5b3ec67837edee6e4e1a107b67d2d1df2bd75dfdc641668b",
+  "patchSig": "3045022100bc5d4b6a899b67b5e63175c311f194cc83a592249144cbda2405e6dcaf30781e022044a26017ea398f4626f1c70cc91dd78152eb8bd12e4fa02a3fd5ba6412a0a366",
   "supportUrl": "https://t.me/fraxtok"
 }
