@@ -49,16 +49,24 @@ final class Dictation {
   FrameLayout content=a.findViewById(android.R.id.content);if(content==null)return;
   View old=content.findViewWithTag(TAG);
   if(old instanceof Button&&((Button)old).field==field)return;
-  if(old!=null)content.removeView(old);
-  Button b=new Button(a,field);b.setTag(TAG);content.addView(b,new FrameLayout.LayoutParams(-2,Bridge.dp(a,34),Gravity.TOP|Gravity.LEFT));
+  if(old!=null)((ViewGroup)old.getParent()).removeView(old);
+  // Inside TikTok's own input bar, not over the whole screen: menus and sheets then cover the button like the rest of the bar.
+  FrameLayout bar=bar(field,content);
+  Button b=new Button(a,field);b.setTag(TAG);b.root=root;bar.addView(b,new FrameLayout.LayoutParams(-2,Bridge.dp(a,34),Gravity.TOP|Gravity.LEFT));
   android.util.Log.i("AISkip","Dictation button ready");
+ }
+
+ /** The nearest plain frame as wide as the screen around the input. */
+ private static FrameLayout bar(View field,FrameLayout content){
+  for(ViewParent p=field.getParent();p instanceof View&&p!=content;p=p.getParent())if(p.getClass()==FrameLayout.class&&((View)p).getWidth()>=content.getWidth()*9/10)return (FrameLayout)p;
+  return content;
  }
 
  static Activity activity(Context c){while(c instanceof android.content.ContextWrapper){if(c instanceof Activity)return (Activity)c;c=((android.content.ContextWrapper)c).getBaseContext();}return null;}
 
  /** Sits at the right end of the input and follows it when the keyboard opens; the text wraps before it. */
  static final class Button extends TextView implements ViewTreeObserver.OnPreDrawListener {
-  final EditText field;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final int ownPadding;private boolean live;
+  final EditText field;View root;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final int ownPadding;private boolean live;
   Button(Activity a,EditText f){
    super(a);field=f;ownPadding=f.getPaddingRight();setGravity(Gravity.CENTER_VERTICAL);setTextSize(13);setTextColor(0xFFFFFFFF);setMinWidth(Bridge.dp(a,34));setSingleLine();
    setContentDescription(I18n.t("Диктовка: говори, а мод напишет текст","Dictation: speak and the mod types the text"));state(false,"");setOnClickListener(v->tap(this));
@@ -68,7 +76,9 @@ final class Dictation {
    GradientDrawable g=new GradientDrawable();g.setCornerRadius(d*17);g.setColor(on?0xFFFE2C55:0);setBackground(g);invalidate();
   }
   @Override protected void onAttachedToWindow(){super.onAttachedToWindow();getViewTreeObserver().addOnPreDrawListener(this);}
-  @Override protected void onDetachedFromWindow(){getViewTreeObserver().removeOnPreDrawListener(this);pad(ownPadding);Session s=active;if(s!=null&&s.button==this)s.stop();super.onDetachedFromWindow();}
+  @Override protected void onDetachedFromWindow(){getViewTreeObserver().removeOnPreDrawListener(this);pad(ownPadding);Session s=active;if(s!=null&&s.button==this)s.stop();super.onDetachedFromWindow();
+   // TikTok can rebuild its input bar: put the button back if the input itself is still there.
+   View page=root;if(page!=null)page.postDelayed(()->{if(getParent()==null&&page.isAttachedToWindow())try{place(page);}catch(Throwable ignored){}},300);}
   private void pad(int right){if(field.getPaddingRight()!=right)field.setPadding(field.getPaddingLeft(),field.getPaddingTop(),right,field.getPaddingBottom());}
   @Override public boolean onPreDraw(){
    if(!field.isAttachedToWindow()){post(()->{ViewParent p=getParent();if(p instanceof ViewGroup)((ViewGroup)p).removeView(this);});return true;}

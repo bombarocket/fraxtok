@@ -10,8 +10,8 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=44;
- static final String MOD_VERSION="v44";
+ static final int MOD_BUILD=45;
+ static final String MOD_VERSION="v45";
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
  static final String LOCAL="http://127.0.0.1:";
  static volatile boolean checking;
@@ -150,7 +150,7 @@ final class Updater {
     if(Bridge.activity.get()==a&&readyActivity(a)&&pending==null&&!Bridge.prefs.getBoolean("update_required",false)
       &&(showing==null||!showing.isShowing()))showNotes(a,false);
    },1200);
-  }else if((notes==null||!notes.isShowing())&&!AdBase.maybeAsk(a))Support.maybeAsk(a);
+  }else if((notes==null||!notes.isShowing())&&!AdBase.maybeAsk(a)){Support.maybeAsk(a);Bridge.MAIN.postDelayed(()->Season.streaks(0),2500);}
  }
 
  private static boolean readyActivity(Activity a){

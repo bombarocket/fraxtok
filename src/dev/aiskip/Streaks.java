@@ -50,7 +50,7 @@ final class Streaks {
    update=u;fake=ImDb.test("streak");
    // TikTok calls this method on the main thread only: installing there means no call can land on a half-made hook.
    Bridge.MAIN.post(()->{if(installed)return;installed=true;try{
-    Pine.hook(u,new MethodHook(){@Override public void beforeCall(Pine.CallFrame c){if(fake)try{c.args[0]=sample(String.valueOf(fConv.get(c.thisObject)));}catch(Throwable t){warn(t);}}@Override public void afterCall(Pine.CallFrame c){try{render(c.thisObject,c.args[0]);}catch(Throwable t){warn(t);}}});
+    Pine.hook(u,new MethodHook(){@Override public void beforeCall(Pine.CallFrame c){try{unhide(c.thisObject);}catch(Throwable t){warn(t);}if(fake)try{c.args[0]=sample(String.valueOf(fConv.get(c.thisObject)));}catch(Throwable t){warn(t);}}@Override public void afterCall(Pine.CallFrame c){try{render(c.thisObject,c.args[0]);}catch(Throwable t){warn(t);}}});
     android.util.Log.i("AISkip","Streak timer installed");
    }catch(Throwable t){warn(t);}});
   }catch(Throwable t){android.util.Log.w("AISkip","Streak timer unavailable: "+t.getClass().getSimpleName()+" "+t.getMessage());}
@@ -85,6 +85,7 @@ final class Streaks {
  /** Rows are recycled, so the label and the dimming are reset on every update. */
  private static void render(Object h,Object d)throws Exception{
   Object scene=fScene.get(h);String where=scene instanceof Enum?((Enum<?>)scene).name():"";
+  if(where.equals("SHARE_PANEL")){share(h);return;}
   boolean place=where.equals("CHAT_LIST")||where.equals("CHAT_PAGE");ViewGroup b=(ViewGroup)fBadge.get(h);
   long[] s=place&&enabled()?state(d):new long[]{NONE,0};int kind=(int)s[0];
   if(kind!=GREY&&kind!=OUT){if(b!=null){View old=b.findViewWithTag(TAG);if(old!=null){b.removeView(old);dim(b,1f);}}live.remove(h);return;}
@@ -105,6 +106,40 @@ final class Streaks {
   t.setContentDescription((kind==GREY?I18n.t("Огонёк потухнет через ","Streak ends in "):I18n.t("Огонёк можно вернуть ещё ","Streak can be restored for "))+time);
   live.put(h,kind);tick();
  }
+ // ---- new messages in the share panel ----
+ private static final String MORE="fraxtok-unread";static final String SHARE="share_unread";
+ /** Parts of the badge hidden because the chat has no streak: they go back before TikTok draws the row again. */
+ private static final Map<View,Integer> hidden=new WeakHashMap<>();
+ private static final Map<Object,Boolean> panel=new WeakHashMap<>();
+ private static void unhide(Object h)throws Exception{
+  if(hidden.isEmpty())return;ViewGroup b=(ViewGroup)fBadge.get(h);if(b==null)return;
+  boolean mine=false;for(int i=0;i<b.getChildCount();i++){Integer was=hidden.remove(b.getChildAt(i));if(was!=null){mine=true;b.getChildAt(i).setVisibility(was);}}
+  // The badge was shown only for the number. TikTok may skip a repeated "no streak", so hide it here, not there.
+  if(mine){b.setVisibility(View.GONE);Object shown=fVisible.get(h);if(shown!=null)Bridge.call(shown,"invoke",Boolean.FALSE);}
+ }
+ private static void share(Object h)throws Exception{
+  ViewGroup b=(ViewGroup)fBadge.get(h);Object conv=fConv.get(h);boolean on=Bridge.prefs!=null&&Bridge.prefs.getBoolean(SHARE,true);
+  int n=!on||conv==null?0:ImDb.test("streak")?1+Math.abs(conv.hashCode())%12:Unread.of((String)conv);
+  if(on&&conv!=null){panel.put(h,true);Unread.refresh(Streaks::panelAgain);}else panel.remove(h);
+  TextView t=b==null?null:b.findViewWithTag(MORE);
+  if(n<=0){if(t!=null)t.setVisibility(View.GONE);return;}
+  if(b==null)b=(ViewGroup)makeBadge.invoke(h);if(b==null)return;
+  if(t==null)t=b.findViewWithTag(MORE);
+  if(b.getVisibility()!=View.VISIBLE){
+   for(int i=0;i<b.getChildCount();i++){View c=b.getChildAt(i);if(c!=t&&!hidden.containsKey(c)){hidden.put(c,c.getVisibility());c.setVisibility(View.GONE);}}
+   b.setVisibility(View.VISIBLE);Object shown=fVisible.get(h);if(shown!=null)Bridge.call(shown,"invoke",Boolean.TRUE);
+  }
+  if(t==null){
+   int d=Bridge.dp(b.getContext(),1);t=new TextView(b.getContext());t.setTag(MORE);t.setTextSize(10);t.setSingleLine();t.setIncludeFontPadding(false);t.setGravity(Gravity.CENTER);t.setTextColor(0xFFFFFFFF);t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);t.setPadding(d*5,d*3/2,d*5,d*5/2);
+   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setColor(0xFFFE2C55);g.setCornerRadius(d*9);t.setBackground(g);
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.gravity=Gravity.CENTER_VERTICAL;p.setMarginStart(d*3);b.addView(t,p);
+  }
+  t.setVisibility(View.VISIBLE);t.setText(Unread.label(n));t.setContentDescription(I18n.t("Новых сообщений: ","New messages: ")+n);
+ }
+ private static void panelAgain(){
+  try{for(Object h:new ArrayList<>(panel.keySet())){if(h==null)continue;Object conv=fConv.get(h);if(conv==null){panel.remove(h);continue;}update.invoke(h,cached.invoke(null,conv),false);}}catch(Throwable t){warn(t);}
+ }
+
  private static void dim(ViewGroup b,float alpha){for(int i=0;i<b.getChildCount();i++){View v=b.getChildAt(i);if(!TAG.equals(v.getTag()))v.setAlpha(alpha);}}
 
  /** TikTok redraws the flame at its own deadlines; the hours in between and the end of the restore window are ours. */
@@ -127,9 +162,10 @@ final class Streaks {
  static String peer(String conv,String me){if(conv==null)return null;String[] p=conv.split(":");return p.length!=4?null:p[2].equals(me)?p[3]:p[3].equals(me)?p[2]:null;}
 
  /** Reads TikTok's local database: background thread only. Null while TikTok has not opened it yet. */
- private static List<Item> load(ClassLoader cl)throws Exception{
+ static String me(ClassLoader cl)throws Exception{return text(Class.forName("X.03sH",true,cl).getDeclaredMethod("LIZ").invoke(null),"getCurUserId");}
+ static List<Item> load(ClassLoader cl)throws Exception{
   fields(cl);
-  Object account=Class.forName("X.03sH",true,cl).getDeclaredMethod("LIZ").invoke(null);String me=text(account,"getCurUserId");
+  String me=me(cl);
   Object source=f(Class.forName("X.0Dh8",true,cl),"LIZIZ").get(null);List<Object> kinds=new ArrayList<>();
   for(Object e:Class.forName("X.0DwE",true,cl).getEnumConstants())if(!((Enum<?>)e).name().equals("UNKNOWN"))kinds.add(e);
   Method all=source.getClass().getDeclaredMethod("LIZLLL",List.class);all.setAccessible(true);List<?> rows=(List<?>)all.invoke(source,kinds);if(rows==null&&!fake)return null;

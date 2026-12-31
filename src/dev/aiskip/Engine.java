@@ -30,10 +30,12 @@ final class Engine {
  static final ConcurrentHashMap<String,Task> jobs=new ConcurrentHashMap<>();
  static final ConcurrentHashMap<String,Long> retryAfter=new ConcurrentHashMap<>();static final ConcurrentHashMap<String,Integer> failures=new ConcurrentHashMap<>();static final Set<String> forceRetry=Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
  static void failed(String id){int count=failures.getOrDefault(id,0)+1;failures.put(id,count);retryAfter.put(id,count>=2?Long.MAX_VALUE:SystemClock.elapsedRealtime()+60000);}
+ /** Fetch the next video ahead without an API request, so that its check starts at once after a swipe. */
+ static boolean warmReady(){if(Power.saving()||Bridge.prefs.getInt("ahead",1)<1||!OfflineSpeech.selected()&&!Bridge.prefs.getBoolean("cloud_fallback",true))return false;String id=focusedId;return TrafficPlan.warmNext(TrafficGuard.unmeteredWifi&&!TrafficGuard.saving(),completed.contains(id)||AdBase.has(id),SystemClock.elapsedRealtime(),focusedAt);}
  static boolean prefetchReady(){if(OfflineSpeech.selected()||Power.saving())return false;if(!TrafficPlan.prefetchReady(Bridge.prefs.getBoolean("save_traffic",true),SystemClock.elapsedRealtime(),focusedAt))return false;if(!Bridge.prefs.getBoolean("save_requests",true))return true;Result current=results.get(focusedId);if(Providers.external()||current==null)return false;return SpeedPlan.prefetch(Bridge.prefs.getBoolean("fast_analysis",true),completed.contains(focusedId),true,current.model,Budget.remaining(current.model),Bridge.prefs.getLong("model_pause_"+current.model,0)>System.currentTimeMillis());}
  static final ThreadPoolExecutor workers=new ThreadPoolExecutor(2,2,30,TimeUnit.SECONDS,new LinkedBlockingDeque<Runnable>(8),r->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);r.run();},"AI-ad-scan");t.setDaemon(true);return t;});
  static final ThreadPoolExecutor cancellations=new ThreadPoolExecutor(1,1,30,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(8),r->{Thread t=new Thread(r,"AI-cancel-transfer");t.setDaemon(true);return t;},new ThreadPoolExecutor.DiscardPolicy());
- static volatile String focusedId="";static volatile long playbackPosition,focusedAt;static boolean wifiMode,prefetchMode;
+ static volatile String focusedId="";static volatile long playbackPosition,focusedAt;static boolean wifiMode,prefetchMode,warmMode;static final Set<String> refusedHosts=Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
  static final ThreadLocal<Task> running=new ThreadLocal<>();static volatile Set<String> wantedIds=Collections.emptySet();
  static volatile long epoch;
  static final ConcurrentHashMap<String,SkipPolicy.Segment[]> localFound=new ConcurrentHashMap<>();static final Set<String> localRunning=Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
@@ -73,7 +75,7 @@ final class Engine {
  }
 
  static synchronized void clear(){epoch++;localFound.clear();for(Task task:jobs.values())task.cancel();jobs.clear();pending.clear();warmed.clear();failures.clear();retryAfter.clear();results.clear();completed.clear();workers.getQueue().clear();}
- static boolean position(String id,long position){long now=SystemClock.elapsedRealtime();if(!id.equals(focusedId)){focusedAt=now;focusedId=id;retryAfter.remove(id);failures.remove(id);}playbackPosition=position;boolean wifi=!TrafficGuard.saving();return wifi!=wifiMode||prefetchReady()!=prefetchMode;}
+ static boolean position(String id,long position){long now=SystemClock.elapsedRealtime();if(!id.equals(focusedId)){focusedAt=now;focusedId=id;retryAfter.remove(id);failures.remove(id);}playbackPosition=position;boolean wifi=!TrafficGuard.saving();return wifi!=wifiMode||prefetchReady()!=prefetchMode||warmReady()!=warmMode;}
  static void track(HttpURLConnection connection){Task task=running.get();if(task!=null){task.connections.add(connection);if(task.cancelled)connection.disconnect();}}
  static void untrack(HttpURLConnection connection){Task task=running.get();if(task!=null)task.connections.remove(connection);}
  static synchronized void enqueue(Video video){if(retryAfter.getOrDefault(video.id,0L)>SystemClock.elapsedRealtime())return;Task task=new Task(video,epoch);if(jobs.putIfAbsent(video.id,task)!=null)return;pending.add(video.id);try{workers.execute(task);}catch(RejectedExecutionException e){if(jobs.remove(video.id,task))pending.remove(video.id);}}
@@ -84,8 +86,8 @@ final class Engine {
   try{
    String id=String.valueOf(Bridge.call(aweme,"getAid"));List<Object> list=new ArrayList<>();list.add(aweme);
    wifiMode=!TrafficGuard.saving();boolean localOnly=Bridge.prefs.getBoolean("local_visual",true)&&(!Bridge.prefs.getBoolean("cloud_fallback",true)||Providers.key().isEmpty());
-   prefetchMode=prefetchReady();
-   int ahead=!wifiMode||localOnly||!prefetchMode?0:Math.min(1,Bridge.prefs.getInt("ahead",1)),found=-1;
+   prefetchMode=prefetchReady();warmMode=warmReady();
+   int ahead=!wifiMode||localOnly&&!warmMode||!prefetchMode&&!warmMode?0:Math.min(1,Bridge.prefs.getInt("ahead",1)),found=-1;
    for(int i=0;i<feed.size();i++){Object x=feed.get(i);if(x!=null&&id.equals(String.valueOf(Bridge.call(x,"getAid")))){found=i;break;}}
    if(found>=0)for(int i=found+1;i<feed.size()&&list.size()<ahead+1;i++)list.add(feed.get(i));
    Set<String> wanted=new HashSet<>();for(Object x:list)if(x!=null)wanted.add(String.valueOf(Bridge.call(x,"getAid")));wantedIds=Collections.unmodifiableSet(wanted);
@@ -149,7 +151,7 @@ final class Engine {
      }catch(LocalVisual.Cancelled cancelled){throw cancelled;}catch(Throwable unavailable){android.util.Log.w("AISkipLocal","Local scan unavailable: "+unavailable.getClass().getSimpleName());if(!cloud){Bridge.status=I18n.t("Локальная проверка недоступна для этого формата","Local scan unavailable for this format");return;}}
      if(!cloud){Bridge.status=I18n.t("Локально: нужен полный кеш видео до 20 МиБ; новых загрузок нет","Local: needs full video cache under 20 MiB; no new downloads");return;}
     }
-    if(preferCloud)parallelLocal(this);
+    boolean localLater=preferCloud&&!id.equals(focusedId)&&!prefetchReady();if(preferCloud&&!localLater)parallelLocal(this);
     File cache=cache(id,analysisScope(),precise);if(bypass){cache.delete();for(boolean cmp:new boolean[]{true,false})for(double[] r:ScanPlan.windows(video.duration/1000.0,cmp)){String p=ScanPlan.part(id,r);cache(p,analysisScope(),precise).delete();cache(p+"-coarse",analysisScope(),false).delete();}}JSONObject existing=bypass?null:recent(cache);if(existing!=null){Result result=parse(existing.getJSONObject("analysis"),video.duration,existing.optString("model",model));android.util.Log.i("AISkip","Cache hit "+id+" segments="+result.segments.length);if(version==epoch){results.put(id,result);completed.add(id);Timeline.invalidateAll();}return;}
     Analysis retained=bypass?new Analysis(new JSONObject().put("segments",new JSONArray()),model,false):cachedProgress(video,model,precise);if(retained.value.getJSONArray("segments").length()>0)publish(video,retained.value.getJSONArray("segments"),model,version);
     if(retained.complete){if(version==epoch){completed.add(id);publish(video,retained.value.getJSONArray("segments"),model,version);write(cache,new JSONObject().put("time",System.currentTimeMillis()).put("model",model).put("analysis",retained.value).toString());}return;}
@@ -163,6 +165,7 @@ final class Engine {
     if(media==null)media=DashSource.fetch(video);if(media!=null&&CacheMedia.unsupportedCodec(media)!=null){media.delete();media=null;}if(media==null)media=download(video);if(media==null)return;
     Bridge.prefs.edit().putLong("last_media_ms",SystemClock.elapsedRealtime()-mediaStarted).apply();
     if(lease==null&&validMedia(media,video.duration)){lease=mediaCache().keep(mediaKey(video),media,System.currentTimeMillis());media=lease.file;}
+    if(!id.equals(focusedId)&&!prefetchReady()){warmed.add(id);warmupDone=true;android.util.Log.i("AISkip","Next video fetched "+id);return;}if(localLater)parallelLocal(this);
     String subtitles=captions.ready();
     if(subtitles.isEmpty()&&Bridge.prefs.getBoolean("hidden_captions",true)){
      try{JSONObject savedVtt=recent(cache(id+"-vtt","local",false));if(savedVtt!=null)subtitles=savedVtt.optString("vtt","");}catch(Exception ignored){}
@@ -191,7 +194,7 @@ final class Engine {
  }
  static boolean hasVideoTrack(File file){android.media.MediaExtractor e=new android.media.MediaExtractor();try{e.setDataSource(file.getAbsolutePath());for(int i=0;i<e.getTrackCount();i++)if(String.valueOf(e.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME)).startsWith("video/"))return true;}catch(Exception error){android.util.Log.w("AISkipLocal","No readable track in "+file.length()+" bytes",error);}finally{e.release();}return false;}
  static void localSpeech(Task task)throws Exception{
-  OfflineSpeech.active();Video video=task.video;String id=video.id;boolean scanBanners=Bridge.prefs.getBoolean("local_visual",true),autoLocal=Bridge.prefs.getBoolean("local_auto",true);
+  OfflineSpeech.active();Video video=task.video;String id=video.id;final String statusBefore=Bridge.status;boolean scanBanners=Bridge.prefs.getBoolean("local_visual",true),autoLocal=Bridge.prefs.getBoolean("local_auto",true);
   File cache=cache(id,"speech-ru-v40"+(scanBanners?":banners-"+autoLocal:""),false);JSONObject saved=recent(cache);if(saved!=null&&AdCategory.off()!=0&&!Power.saving()&&OfflineSpeech.unquoted(saved.optJSONObject("analysis")))saved=null; // saved by v40 or older without the text: listen again, still no API
   final SkipPolicy.Segment[] known=offlineKnown(video);if(known.length>0){results.put(id,new Result(known,I18n.t("Без API: готовый кеш","Offline: cached marks")));Timeline.invalidateAll();}
   if(saved!=null){results.put(id,new Result(combineLocal(OfflineSpeech.read(saved.getJSONObject("analysis"),video.duration),known),I18n.t("Без API: речь","Offline: speech")));completed.add(id);Timeline.invalidateAll();return;}
@@ -245,6 +248,7 @@ final class Engine {
    }
    if(!validMedia(media,video.duration)||!DashSource.hasAudio(media))throw new IOException(I18n.t("Нужна полная звуковая дорожка именно этого видео","Full audio track of this video is required"));
    if(lease==null){lease=mediaCache().keep(mediaKey(video)+"-speech",media,System.currentTimeMillis());media=lease.file;}
+   if(!id.equals(focusedId)){warmed.add(id);task.warmupDone=true;Bridge.status=statusBefore;android.util.Log.i("AISkip","Next video fetched "+id);return;}
    final SkipPolicy.Segment[][] liveSpeech={new SkipPolicy.Segment[0]};
    final SkipPolicy.Segment[][] liveBanners={new SkipPolicy.Segment[0]};
    final Object sync=new Object();
@@ -479,8 +483,8 @@ final class Engine {
  static File download(Video v)throws Exception{return download(v,false);}
  static File download(Video v,boolean h264Only)throws Exception{return download(v,h264Only,LIMIT);}
  static File download(Video v,boolean h264Only,int maximum)throws Exception{
-  List<String> candidates=new ArrayList<>();if(!h264Only&&CompactInput.preferHevc())candidates.addAll(v.compactUrls);candidates.addAll(v.urls);Exception last=null;for(String url:candidates){File f=File.createTempFile("aiskip-",".mp4",Bridge.context.getCacheDir());HttpURLConnection c=null;
-   try{TrafficGuard.check();c=(HttpURLConnection)new URL(url).openConnection();track(c);c.setConnectTimeout(10000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36");c.setRequestProperty("Referer","https://www.tiktok.com/");int code=c.getResponseCode();android.util.Log.i("AISkip","Media "+v.id+" HTTP="+code+" bytes="+c.getContentLength());if(code!=200)throw new MediaException(code);if(c.getContentLength()>maximum)throw new IOException("Video too large");if(c.getContentLength()>0)TrafficGuard.requireMedia(OfflineSpeech.selected()?c.getContentLength():CompactPlan.reservation(c.getContentLength(),v.duration,CompactInput.enabled()));
+  List<String> candidates=new ArrayList<>();if(!h264Only&&CompactInput.preferHevc())candidates.addAll(v.compactUrls);candidates.addAll(v.urls);candidates=TrafficPlan.order(candidates,refusedHosts);Exception last=null;for(String url:candidates){File f=File.createTempFile("aiskip-",".mp4",Bridge.context.getCacheDir());HttpURLConnection c=null;
+   try{TrafficGuard.check();c=(HttpURLConnection)new URL(url).openConnection();track(c);c.setConnectTimeout(10000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36");c.setRequestProperty("Referer","https://www.tiktok.com/");int code=c.getResponseCode();android.util.Log.i("AISkip","Media "+v.id+" HTTP="+code+" bytes="+c.getContentLength());if(code==403)refusedHosts.add(TrafficPlan.host(url));else if(code==200)refusedHosts.remove(TrafficPlan.host(url));if(code!=200)throw new MediaException(code);if(c.getContentLength()>maximum)throw new IOException("Video too large");if(c.getContentLength()>0)TrafficGuard.requireMedia(OfflineSpeech.selected()?c.getContentLength():CompactPlan.reservation(c.getContentLength(),v.duration,CompactInput.enabled()));
     try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(f)){byte[] b=new byte[32768];int total=0,n;while(true){TrafficGuard.check();n=in.read(b,0,TrafficGuard.allowance(b.length));if(n==-1)break;TrafficGuard.add(n);total+=n;if(total>maximum)throw new IOException("Video too large");out.write(b,0,n);}if(total<256)throw new IOException("Empty media");}if(!CompactInput.usable(f))throw new IOException("Native decoder unavailable");return f;
    }catch(Exception e){f.delete();TrafficGuard.check();if(e instanceof TrafficGuard.Cancelled||e instanceof Budget.LimitException)throw e;last=e;}finally{if(c!=null){untrack(c);c.disconnect();}}
   }throw last==null?new IOException("No media URL"):last;

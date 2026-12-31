@@ -51,6 +51,13 @@ final class WatchHistory {
   try(Cursor c=db().query("seen",new String[]{"id","author","body","at"},p.length==0?null:w.toString(),p.length==0?null:p,null,null,"at DESC",String.valueOf(SHOW))){while(c.moveToNext())out.add(new Item(c.getString(0),c.getString(1),c.getString(2),c.getLong(3)));}
   return out;
  }
+ /** Videos remembered since the given time and the author watched most. Not on the main thread. */
+ static String[] year(long from){
+  String[] a={Long.toString(from)};String n="0",who="";
+  try(Cursor c=db().rawQuery("SELECT count(*) FROM seen WHERE at>=?",a)){if(c.moveToNext())n=c.getString(0);}
+  try(Cursor c=db().rawQuery("SELECT author FROM seen WHERE at>=? AND author<>'' GROUP BY author HAVING count(*)>1 ORDER BY count(*) DESC LIMIT 1",a)){if(c.moveToNext())who=c.getString(0);}
+  return new String[]{n,who};
+ }
  static void clear(Runnable done){disk.execute(()->{try{db().delete("seen",null,null);}catch(Throwable ignored){}lastId="";Bridge.MAIN.post(done);});}
 
  static void open(Activity a,String id){

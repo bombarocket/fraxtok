@@ -12,7 +12,7 @@ import static dev.aiskip.I18n.t;
 /** Standalone release notes with a scrollable body and a fixed action. */
 final class WhatsNew {
  private final Activity a;
- private static final int WHITE=0xfffafafd, MUTED=0xffb9bac5, PINK=0xffff5476, AQUA=0xff47e6df;
+ private static final int WHITE=0xfff4efe2, MUTED=0xffa9b8b1, PINK=0xffcdf24a, AQUA=0xffcdf24a;
  private static final int FULL=-1,AUTO=-2;
  private WhatsNew(Activity activity){a=activity;}
  static Dialog create(Activity a){return new WhatsNew(a).build();}
@@ -37,8 +37,8 @@ final class WhatsNew {
   w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
   w.setTitle(t("Что нового в FraxTok ","What's new in FraxTok ")+Updater.MOD_VERSION);
   LinearLayout root=column();
-  GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff27212f,0xff19191f,0xff15161b});
-  bg.setCornerRadius(dp(26));bg.setStroke(dp(1),0xff37373f);root.setBackground(bg);
+  GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff16201c,0xff16201c});
+  bg.setCornerRadius(dp(26));bg.setStroke(dp(1),0x14f4efe2);root.setBackground(bg);
   root.setClipToOutline(true);
   ScrollView scroll=new ScrollView(a);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
   LinearLayout body=column();scroll.addView(body,FULL,AUTO);
@@ -49,7 +49,7 @@ final class WhatsNew {
   LinearLayout intro=column();intro.setPadding(dp(24),dp(23),dp(18),dp(12));
   LinearLayout brand=new LinearLayout(a);brand.setGravity(Gravity.CENTER_VERTICAL);
   TextView word=text("FraxTok",16,WHITE,true);word.setLetterSpacing(-.03f);brand.addView(word);
-  TextView version=text(Updater.MOD_VERSION,12,AQUA,true);version.setBackground(round(0xff183a3e,9));
+  TextView version=text(Updater.MOD_VERSION,12,AQUA,true);version.setBackground(round(0xff232f2a,9));
   version.setPadding(dp(9),dp(3),dp(9),dp(3));
   LinearLayout.LayoutParams tag=new LinearLayout.LayoutParams(AUTO,AUTO);tag.leftMargin=dp(9);
   brand.addView(version,tag);intro.addView(brand);
@@ -57,20 +57,26 @@ final class WhatsNew {
   title.setLetterSpacing(-.035f);title.setPadding(0,dp(10),0,0);
   if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   intro.addView(title);header.addView(intro,FULL,AUTO);body.addView(header,FULL,AUTO);
-  item(body,4,0xffffc378,t("Обновления видно сразу","Updates show up at once"),
-   t("Окно появится при входе в TikTok. Заходить в настройки мода и проверять самому не нужно.","The window appears when you open TikTok. No need to check in the mod settings."));
-  item(body,0,0xff47e6df,t("Меньше нагрузки на телефон","Less load on the phone"),
-   t("Исправлен цикл, который мог грузить процессор, даже когда TikTok свёрнут. На слабых телефонах проверки идут по очереди.","Fixed a loop that could keep the processor busy even with TikTok in the background. On weak phones checks run one at a time."));
-  item(body,1,0xffff5476,t("Находит больше рекламы","Finds more ads"),
-   t("Добавлены фразы из ваших отчётов: магазины скинов, донат, VPN, боты в Telegram.","Added lines from your reports: skin shops, top-ups, VPN, Telegram bots."));
+  if(Season.on())item(body,5,MUTED,t("Итоги года","Your year"),
+   t("Две картинки для истории: про рекламу с огоньком и про переписки. Ниже цифры подробнее. Считается на телефоне.","A picture for your story: skipped ads, streak and chats. Open it in the mod settings, the snow switch is there too."));
+  item(body,2,MUTED,t("Новые сообщения в «Поделиться»","New messages in the share panel"),
+   t("Рядом с огоньком видно, сколько сообщений тебя ждёт. Прочитаешь чат, и цифра пропадёт.","Next to the streak you see how many messages wait from this person: +6. Read the chat and the number goes away."));
+  item(body,1,MUTED,t("Тихие сохранения","Quiet saves"),
+   t("Закладка без уведомления автору. Включается в «Режиме призрака», ролики лежат в списке на телефоне.","A bookmark the author is not told about. Turn it on in Ghost mode, the videos stay in a list on your phone."));
+  item(body,2,MUTED,t("Кнопка «Друзья» на выбор","Choose the Friends button"),
+   t("Может открывать ролики или истории вероятных знакомых. Настройки мода → Фильтры ленты.","It can open videos or stories of people you may know. Mod settings → Feed filters."));
+  item(body,0,MUTED,t("Кнопка диктовки не мешает","Dictation button stays in place"),
+   t("Больше не висит поверх меню сообщения и других окон.","It no longer covers the message menu and other windows."));
   LinearLayout actions=column();actions.setPadding(dp(22),dp(14),dp(22),dp(21));
   Button ok=new Button(a);ok.setAllCaps(false);ok.setText(t("Понятно","Got it"));ok.setTextSize(16);
-  ok.setTextColor(Color.WHITE);ok.setTypeface(Typeface.DEFAULT_BOLD);ok.setStateListAnimator(null);
-  ok.setBackgroundTintList(null);ok.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44ffffff),round(0xffee244f,15),null));
+  ok.setTextColor(0xff14211d);ok.setTypeface(Typeface.DEFAULT_BOLD);ok.setStateListAnimator(null);
+  ok.setBackgroundTintList(null);ok.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3314211d),round(0xffcdf24a,12),null));
   ok.setMinHeight(dp(50));ok.setOnClickListener(v->dialog.dismiss());actions.addView(ok,FULL,AUTO);
   root.addView(actions,FULL,AUTO);
   int width=Math.min(dp(412),a.getResources().getDisplayMetrics().widthPixels-dp(32));
   dialog.setContentView(root,new ViewGroup.LayoutParams(FULL,AUTO));w.setLayout(width,AUTO);
+  // Snow falls behind the text: the card itself gives its background to the frame.
+  if(Season.snow())root.post(()->{FrameLayout f=dialog.findViewById(android.R.id.content);if(f!=null&&f.findViewWithTag("fraxtok-winter")==null){f.setBackground(root.getBackground());f.setClipToOutline(true);root.setBackground(null);View s=new Season.Snow(a,0,false,true);s.setTag("fraxtok-winter");f.addView(s,0,new FrameLayout.LayoutParams(FULL,FULL));}});
   return dialog;
  }
  private void item(LinearLayout parent,int index,int color,String title,String description){

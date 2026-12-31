@@ -15,18 +15,19 @@ final class TrafficGuard {
  // Retain the field name for diagnostics; all active Wi-Fi now uses the home policy.
  static synchronized void refreshNetwork(){
   long now=android.os.SystemClock.elapsedRealtime();if(checkedAt!=0&&now-checkedAt<500)return;
-  checkedAt=now;connected=false;metered=true;unmeteredWifi=false;
+  checkedAt=now;boolean up=false,paid=true,free=false; // published together below: other threads read the fields while this runs
   try{
-   ConnectivityManager manager=(ConnectivityManager)Bridge.context.getSystemService(Context.CONNECTIVITY_SERVICE);if(manager==null)return;
+   ConnectivityManager manager=(ConnectivityManager)Bridge.context.getSystemService(Context.CONNECTIVITY_SERVICE);if(manager!=null){
    NetworkInfo info=manager.getActiveNetworkInfo();Network active=manager.getActiveNetwork();NetworkCapabilities caps=active==null?null:manager.getNetworkCapabilities(active);
-   connected=info!=null&&info.isConnected();if(caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))connected=true;
+   up=info!=null&&info.isConnected();if(caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))up=true;
    boolean wifi=info!=null&&info.getType()==ConnectivityManager.TYPE_WIFI||caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
    if(!wifi&&caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))for(Network network:manager.getAllNetworks()){
     NetworkCapabilities underlying=manager.getNetworkCapabilities(network);
     if(underlying!=null&&underlying.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&underlying.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)){wifi=true;break;}
    }
-   unmeteredWifi=connected&&wifi;metered=manager.isActiveNetworkMetered();
+   free=up&&wifi;paid=manager.isActiveNetworkMetered();}
   }catch(Exception ignored){}
+  connected=up;metered=paid;unmeteredWifi=free;
  }
  static boolean saving(){refreshNetwork();return !unmeteredWifi;}
  static final class Cancelled extends IOException {}

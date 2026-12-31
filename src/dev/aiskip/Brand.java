@@ -55,6 +55,20 @@ final class Brand {
   "Автоматические обновления","Automatic updates","Делиться анонимной статистикой","Share anonymous statistics",
   "Прочее","Other"}; // header of a section that only held the two switches above
 
+ private static boolean pulled;
+ /** Pulling the settings page down asks the base mod's old server, which answers with an error. Ask FraxTok's own updater instead. */
+ static void pullToUpdate(ClassLoader cl){
+  if(pulled)return;pulled=true;
+  try{
+   Class<?> back=Class.forName("Z.bd",true,cl),state=Class.forName("Z.cd",true,cl);Object quiet=null;for(Object s:state.getEnumConstants())if(((Enum<?>)s).ordinal()==1)quiet=s;final Object none=quiet;
+   java.lang.reflect.Method done=back.getMethod("a",state),check=Class.forName("Z.dd",true,cl).getDeclaredMethod("a",boolean.class,back);
+   top.canyie.pine.Pine.hook(check,new top.canyie.pine.callback.MethodHook(){@Override public void beforeCall(top.canyie.pine.Pine.CallFrame f){
+    f.setResult(null);final Object answer=f.args[1];if(answer==null)return;
+    Bridge.MAIN.postDelayed(()->{try{done.setAccessible(true);done.invoke(answer,none);}catch(Throwable t){android.util.Log.w("AISkip","Pull: "+t.getClass().getSimpleName());}},500);Updater.check(true);
+   }});
+  }catch(Throwable t){android.util.Log.w("AISkip","Pull to update: "+t.getClass().getSimpleName());}
+ }
+
  static void cleanSettings(Activity a){
   try{View root=a.getWindow().getDecorView();walk(root,a);}catch(Throwable t){android.util.Log.w("AISkip","Brand clean: "+t.getClass().getSimpleName());}
  }

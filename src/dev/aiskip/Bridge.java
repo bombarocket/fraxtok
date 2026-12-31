@@ -75,7 +75,7 @@ public final class Bridge {
    MAIN.postDelayed(Stats::maybePing,20000);MAIN.postDelayed(CrashReport::reportShown,30000);AdBase.boot();MAIN.postDelayed(OverlayProbe::maybeStart,8000);ClassLoader cl=app.getClassLoader();CrashReport.installHandler();Experiments.boot();
    // Feature hooks look up TikTok classes from split dex files, which took ~2.5 s of the main thread on cold start.
    // They are not needed for the first screen, so they install on one low-priority thread once TikTok has drawn.
-   MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("active",()->ActiveTime.install(cl));timed("chat-store",()->ImDb.install(cl));timed("streak",()->StreakPacer.install(cl));timed("streak-timer",()->Streaks.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("badges",()->Badges.install(cl));if(ExactDisplay.enabled())timed("display",()->ExactDisplay.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);
+   MAIN.postDelayed(()->{Thread t=new Thread(()->{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);timed("active",()->ActiveTime.install(cl));timed("chat-store",()->ImDb.install(cl));timed("streak",()->StreakPacer.install(cl));timed("streak-timer",()->Streaks.install(cl));timed("quiet-save",()->QuietSave.install(cl));timed("friends",()->Friends.install(cl));timed("like",()->LikeGuard.install(cl));timed("chat",()->ChatLock.install(cl));timed("export",()->ChatExport.install(cl));timed("views",()->ProfileViews.install(cl));timed("badges",()->Badges.install(cl));if(ExactDisplay.enabled())timed("display",()->ExactDisplay.install(cl));},"FraxTok-init");t.setDaemon(true);t.start();},3000);
    if(prefs.getBoolean("debug_local_probe",false))MAIN.postDelayed(LocalProbe::start,5000);
    if(!OfflineSpeech.selected()&&!prefs.getBoolean("debug_speech_probe",false)&&(!prefs.getBoolean("local_visual",true)||prefs.getBoolean("cloud_fallback",true)))ModelCatalog.refresh(false);
    if(prefs.getBoolean("debug_speech_probe",false))MAIN.postDelayed(SpeechProbe::start,3000);
@@ -114,7 +114,7 @@ public final class Bridge {
    long now=SystemClock.elapsedRealtime();boolean changed=!id.equals(currentId);
    boolean networkChanged=analyzing&&Engine.position(id,position);
    if(changed){ownVideo=Engine.ownAuthor(aweme);if(prefs.getBoolean("debug_feed",false))android.util.Log.i("AISkip","Focus "+id+" aiLabel="+FeedFilters.aiGenerated(aweme));currentId=id;lastLocalRetry=now;POLICY.reset(id);controller=new WeakReference<>(player);android.util.Log.i("AISkip","Focus "+id+" duration="+duration);if(analyzing)Engine.focus(aweme,feed);ExactDisplay.focus(aweme,id);MAIN.post(Bridge::hideChip);Timeline.invalidateAll();}
-   WatchHistory.seen(aweme,id,position);
+   WatchHistory.seen(aweme,id,position);FeedStats.tick(id,now);
    if(!changed&&now-lastTick<85)return;lastTick=now;lastDuration=duration;lastPosition=position;lastPositionAt=now;
    if(ownVideo||!analyzing)return;
    MAIN.removeCallbacks(PAUSE);MAIN.postDelayed(PAUSE,1600);

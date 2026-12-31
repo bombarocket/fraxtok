@@ -66,6 +66,9 @@ In the mod settings, "Privacy & chats":
 - Private notes next to a person's @handle.
 - Chat export: chat menu → "Export chat", last 50, 100, 500 messages or the whole chat, HTML and JSON in Download/FraxTok.
 - Chat statistics, computed on the phone.
+- Quiet saves (in "Ghost mode"): the video is saved on the phone only and the author is not notified. It will not appear in TikTok favourites.
+- Friends button: opens the usual tab, or videos or stories of people you may know (set in "Feed filters").
+- Your year: a picture about skipped ads and watched videos and another about chats, computed on the phone.
 - Streaks: time left next to a grey or dead flame, plus a calendar with every deadline.
 - Dictation in chats: speak and the mod types it into the input. Russian speech, recognised on the phone.
 - Ask before liking an old video of someone you know.

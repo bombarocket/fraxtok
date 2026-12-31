@@ -27,7 +27,9 @@ final class ModUi {
    Object theme=Bridge.field(wf,"b");LinearLayout root=(LinearLayout)Bridge.field(wf,"i");
    LinearLayout body=(LinearLayout)((ViewGroup)root.getChildAt(1)).getChildAt(1);
    if(body.findViewWithTag(TAG)!=null)return;
+   QuietSave.ghostPage(a,theme);Brand.pullToUpdate(theme.getClass().getClassLoader());
    LinearLayout card=card(theme);card.setTag(TAG);
+   if(Season.on())card.addView(row(theme,"ic_star",I18n.t("Итоги ","My ")+Season.year(java.util.Calendar.getInstance()),null,()->openPage(a,theme,I18n.t("Итоги года","My year"),b->{try{Recap.page(a,theme,b);}catch(Exception e){throw new RuntimeException(e);}})));
    TextView value=new TextView(a);value.setText(Bridge.enabled()?I18n.t("Включён","Enabled"):I18n.t("Настроить","Set up"));
    card.addView(row(theme,"ic_live",I18n.t("Автопропуск рекламы","AI Ad Skipper"),value,()->page(a,theme)));
    TextView privValue=new TextView(a);privValue.setText(ChatLock.enabled()?I18n.t("PIN включён","PIN on"):"");
@@ -39,6 +41,7 @@ final class ModUi {
    card.addView(row(theme,"ic_star",I18n.t("Что нового","What’s new"),value(a,Updater.MOD_VERSION),()->Updater.showNotes(a,true)));
    if(Support.available())card.addView(row(theme,"ic_like",I18n.t("Поддержать FraxTok","Support FraxTok"),null,()->Support.open(a)));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=Bridge.dp(a,8);body.addView(card,1,lp);
+   Season.decorate(a.findViewById(android.R.id.content),inset(a));
    // The base mod tints its icons once its theme has loaded; a card built before that keeps grey icons. Rebuild once.
    if(rebuilt!=a){rebuilt=a;Bridge.MAIN.postDelayed(()->{try{View old=body.findViewWithTag(TAG);if(old!=null&&!a.isFinishing()){body.removeView(old);attach(a);}}catch(Throwable ignored){}},700);}
   }catch(Throwable t){android.util.Log.w("AISkip","Settings attach: "+t.getClass().getSimpleName());}
@@ -83,6 +86,16 @@ final class ModUi {
   });
   return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,kind.title(),kind.icon,!kind.off(AdCategory.off()),proxy);
  }
+ /** A switch that does not touch the ad analysis. */
+ static View quiet(Object theme,String text,String icon,String key,boolean defaultValue,Runnable after)throws Exception{
+  Class<?> listener=Class.forName("Z.gi",true,theme.getClass().getClassLoader());
+  Object proxy=java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(),new Class<?>[]{listener},(p,m,args)->{
+   if(m.getName().equals("a")){Bridge.prefs.edit().putBoolean(key,(Boolean)args[0]).apply();if(after!=null)after.run();return null;}
+   if(m.getName().equals("hashCode"))return System.identityHashCode(p);if(m.getName().equals("equals"))return p==args[0];return "FraxTok option";
+  });
+  return (View)Bridge.method(theme.getClass(),"a",String.class,String.class,boolean.class,listener).invoke(theme,text,icon,Bridge.prefs.getBoolean(key,defaultValue),proxy);
+ }
+ static int inset(Activity a){try{return (Integer)Bridge.field(a,"b");}catch(Throwable t){return 0;}}
  static View shareToggle(Activity a,Object theme)throws Exception{
   Class<?> listener=Class.forName("Z.gi",true,theme.getClass().getClassLoader());
   Object proxy=java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(),new Class<?>[]{listener},(p,m,args)->{
@@ -114,6 +127,8 @@ final class ModUi {
   heading(a,theme,body,I18n.t("Отображение","Display"));LinearLayout display=card(theme);body.addView(display);
   display.addView(toggle(a,theme,I18n.t("Точные числа","Full counts"),ExactDisplay.COUNTS,false,"ic_settings"));
   display.addView(toggle(a,theme,I18n.t("Дата и время публикации","Publication date and time"),ExactDisplay.DATES,false,"ic_clock"));
+  TextView friends=value(a,Friends.modeName(Friends.mode()));
+  display.addView(row(theme,"ic_viewers_off",I18n.t("Кнопка «Друзья»","Friends button"),friends,()->Friends.choose(a,()->friends.setText(Friends.modeName(Friends.mode())))));
   note(a,theme,body,I18n.t("Числа и даты изменятся при следующей загрузке роликов и комментариев. Время местное.","Counts and dates update when videos and comments reload. Times are local."));
   note(a,theme,body,I18n.t("ИИ-видео скрываются по пометке самого TikTok: если автор её не поставил и TikTok не распознал, видео останется. Скрытый автор не блокируется и ничего не узнаёт. Видео FraxTok не скрываются.","AI videos are hidden by TikTok's own label. A hidden author is not blocked and is not notified."));
  }catch(Throwable t){android.util.Log.w("AISkip","Feed page: "+t.getClass().getSimpleName());}}
@@ -142,7 +157,7 @@ final class ModUi {
    });
    if(frame instanceof ViewGroup){ViewGroup g=(ViewGroup)frame;for(int i=0;i<g.getChildCount();i++)if(g.getChildAt(i) instanceof ImageView)g.getChildAt(i).setOnClickListener(v->dialog.dismiss());}
    dialog.setContentView(frame);Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);w.setStatusBarColor(0);w.setNavigationBarColor(0);w.getDecorView().setSystemUiVisibility(a.getWindow().getDecorView().getSystemUiVisibility());}
-   dialog.show();if(w!=null){w.setLayout(-1,-1);boolean dark=(Boolean)Bridge.field(theme,"b");w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));}
+   dialog.show();Season.decorate(dialog.findViewById(android.R.id.content),top);if(w!=null){w.setLayout(-1,-1);boolean dark=(Boolean)Bridge.field(theme,"b");w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));}
   }catch(Throwable t){Toast.makeText(a,I18n.t("Не удалось открыть раздел AI","Could not open AI section"),Toast.LENGTH_SHORT).show();android.util.Log.w("AISkip","Settings page: "+t.getClass().getSimpleName());}
  }
  static Object sheet(Activity a,String title,String subtitle)throws Exception{
@@ -355,6 +370,7 @@ final class ModUi {
      chats.addView(row(theme,"ic_startup_stats",I18n.t("Статистика переписки","Chat statistics"),null,()->chatStats(a)));
      chats.addView(row(theme,"ic_fire",I18n.t("Календарь огоньков","Streak calendar"),null,()->openPage(a,theme,I18n.t("Календарь огоньков","Streak calendar"),b->{try{Streaks.page(a,theme,b);}catch(Exception e){throw new IllegalStateException(e);}})));
      chats.addView(toggle(a,theme,I18n.t("Сколько осталось огоньку","Time left next to the flame"),"streak_timer",true,"ic_clock"));
+     chats.addView(quiet(theme,I18n.t("Новые сообщения в «Поделиться»","New messages in the share panel"),"ic_like",Streaks.SHARE,true,null));
      chats.addView(toggle(a,theme,I18n.t("Диктовка в чате","Dictation in chats"),"chat_dictation",true,"ic_pencil"));
      note(a,theme,body,I18n.t("Диктовка: кнопка с микрофоном в поле ввода, мод пишет то, что ты говоришь. Понимает русскую речь. Статистика и диктовка работают на телефоне и никуда ничего не отправляют.","Dictation: a microphone button in the input types what you say. It understands Russian speech. Statistics and dictation run on the phone and send nothing."));
      heading(a,theme,body,I18n.t("Лайки","Likes"));LinearLayout likes=card(theme);body.addView(likes);

@@ -48,14 +48,20 @@ final class SavedCard {
  }
  static void share(Activity a){
   long ms=SkipStats.savedMs();int skips=SkipStats.skips();
-  if(Build.VERSION.SDK_INT<29||skips<1){SkipStats.share(a);return;}
+  if(skips<1){SkipStats.share(a);return;}
+  send(a,()->draw(ms,skips),()->SkipStats.share(a));
+ }
+ interface Picture{Bitmap draw();}
+ /** Saves the picture to Pictures/FraxTok and opens the share window. */
+ static void send(Activity a,Picture picture,Runnable failed){
+  if(Build.VERSION.SDK_INT<29){failed.run();return;}
   new Thread(()->{Uri uri=null;try{
     ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,"FraxTok-"+System.currentTimeMillis()+".png");v.put(MediaStore.MediaColumns.MIME_TYPE,"image/png");v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Pictures/FraxTok");v.put(MediaStore.MediaColumns.IS_PENDING,1);
     uri=a.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,v);if(uri==null)throw new java.io.IOException("insert");
-    Bitmap b=draw(ms,skips);try(OutputStream out=a.getContentResolver().openOutputStream(uri)){if(out==null||!b.compress(Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException("write");}finally{b.recycle();}
+    Bitmap b=picture.draw();try(OutputStream out=a.getContentResolver().openOutputStream(uri)){if(out==null||!b.compress(Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException("write");}finally{b.recycle();}
     v.clear();v.put(MediaStore.MediaColumns.IS_PENDING,0);a.getContentResolver().update(uri,v,null,null);
-    final Uri ready=uri;a.runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,ready).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.setClipData(android.content.ClipData.newRawUri("",ready));a.startActivity(Intent.createChooser(i,I18n.t("Поделиться","Share")));}catch(Throwable t){SkipStats.share(a);}});
-   }catch(Throwable t){android.util.Log.w("AISkip","Saved card: "+t.getClass().getSimpleName());if(uri!=null)try{a.getContentResolver().delete(uri,null,null);}catch(Throwable ignored){}a.runOnUiThread(()->SkipStats.share(a));}
+    final Uri ready=uri;a.runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,ready).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.setClipData(android.content.ClipData.newRawUri("",ready));a.startActivity(Intent.createChooser(i,I18n.t("Поделиться","Share")));}catch(Throwable t){failed.run();}});
+   }catch(Throwable t){android.util.Log.w("AISkip","Saved card: "+t.getClass().getSimpleName());if(uri!=null)try{a.getContentResolver().delete(uri,null,null);}catch(Throwable ignored){}a.runOnUiThread(failed);}
   },"FraxTok-card").start();
  }
 }
