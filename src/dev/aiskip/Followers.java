@@ -42,7 +42,7 @@ final class Followers {
  private static Object answer(Method m){Class<?> r=m.getReturnType();return r==boolean.class?Boolean.FALSE:r==int.class?(Object)0:r==long.class?(Object)0L:null;}
  static Object await(Object source)throws Exception{
   Method subscribe=null;
-  for(Class<?> k=source.getClass();k!=null&&subscribe==null;k=k.getSuperclass())for(Method m:k.getDeclaredMethods()){Class<?>[] p=m.getParameterTypes();if((m.getName().equals("LJJZZIII")||m.getName().equals("LJJIJ"))&&p.length==2&&p[0]==p[1]&&p[0].isInterface()){subscribe=m;break;}}
+  for(Class<?> k=source.getClass();k!=null&&subscribe==null;k=k.getSuperclass())for(Method m:k.getDeclaredMethods()){Class<?>[] p=m.getParameterTypes();if(p.length==2&&p[0]==p[1]&&p[0].isInterface()&&!Modifier.isStatic(m.getModifiers())&&m.getReturnType()!=void.class&&consumer(p[0])){subscribe=m;break;}}
   if(subscribe==null)throw new Stop("subscribe");subscribe.setAccessible(true);
   final Class<?> consumer=subscribe.getParameterTypes()[0];final CountDownLatch done=new CountDownLatch(1);final Object[] box=new Object[2];
   Object[] sinks=new Object[2];
@@ -54,6 +54,8 @@ final class Followers {
   if(box[0]==null)throw new Stop(box[1]==null?"empty":box[1].getClass().getSimpleName());
   return box[0];
  }
+ /** Success and error callbacks of the same type with one method, accept. Its name survives obfuscation, the names around it do not. */
+ private static boolean consumer(Class<?> c){Method[] m=c.getMethods();return m.length==1&&m[0].getName().equals("accept")&&m[0].getParameterTypes().length==1;}
  static Object field(Object o,String name)throws Exception{for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass())try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(o);}catch(NoSuchFieldException ignored){}throw new NoSuchFieldException(name);}
  private static String text(Object user,String getter){try{Object v=Bridge.call(user,getter);return v==null?"":v.toString();}catch(Throwable t){return "";}}
  interface Progress {void at(int count,int total);}

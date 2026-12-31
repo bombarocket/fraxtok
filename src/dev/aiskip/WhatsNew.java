@@ -64,7 +64,7 @@ final class WhatsNew {
   item(body,1,MUTED,t("Тихие сохранения","Quiet saves"),
    t("Закладка без уведомления автору. Включается в «Режиме призрака», ролики лежат в списке на телефоне.","A bookmark the author is not told about. Turn it on in Ghost mode, the videos stay in a list on your phone."));
   item(body,2,MUTED,t("Кнопка «Друзья» на выбор","Choose the Friends button"),
-   t("Может открывать ролики или истории вероятных знакомых. Настройки мода → Фильтры ленты.","It can open videos or stories of people you may know. Mod settings → Feed filters."));
+   t("Там может идти лента роликов или историй вероятных знакомых. Настройки мода → Фильтры ленты.","It can play videos or stories of people you may know. Mod settings → Feed filters."));
   item(body,0,MUTED,t("Кнопка диктовки не мешает","Dictation button stays in place"),
    t("Больше не висит поверх меню сообщения и других окон.","It no longer covers the message menu and other windows."));
   LinearLayout actions=column();actions.setPadding(dp(22),dp(14),dp(22),dp(21));

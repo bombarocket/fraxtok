@@ -26,9 +26,9 @@ public final class V45Test {
   check(Recap.chatFacts(c,false,true).size()==3&&!Recap.chatFacts(c,false,true).get(1)[1].contains("pal")&&Recap.chatFacts(c,false,true).get(0)[1].contains("10 от меня, 7 мне"),"chats picture without a name");
   for(int i=0;i<=30;i++)FeedStats.add("a",1000+i*100);FeedStats.add("a",60000);FeedStats.add("b",60100);FeedStats.add("b",60200);
   check(FeedStats.videos==1&&FeedStats.ms==3100,"a pause is not watch time, a skipped video is not counted");
-  Friends.Video v1=new Friends.Video(),v2=new Friends.Video(),v3=new Friends.Video();v1.id="1";v2.id="2";v3.id="1";
-  check(Friends.mix(Arrays.asList(Arrays.asList(v1,v2),Arrays.asList(v3))).size()==2,"one video is shown once");
-  check(Friends.pick(Arrays.asList("http://a/x.jpeg","https://a/x.heic","https://a/x.webp?z")).equals("https://a/x.webp?z"),"readable cover");
+  Friends.Person<String> p1=new Friends.Person<>(),p2=new Friends.Person<>(),p3=new Friends.Person<>();p1.ready.addAll(Arrays.asList("a1","a2","a3"));p2.ready.add("b1");p3.done=true;
+  int[] turn={0};List<Friends.Person<String>> all=Arrays.asList(p1,p3,p2);check(Friends.next(all,turn,2).equals(Arrays.asList(p1,p2))&&turn[0]==0,"people without videos are skipped");
+  check(Friends.take(Arrays.asList(p1,p2),2).equals(Arrays.asList("a1","b1","a2")),"people take turns");
   check(!TrafficPlan.warmNext(false,true,9000,1),"no fetching ahead on mobile data");check(TrafficPlan.warmNext(true,true,9000,1),"next video after the current one");check(!TrafficPlan.warmNext(true,false,5000,1),"current video first");
   check(TrafficPlan.order(Arrays.asList("https://a/1","https://b/1","https://a/2"),new HashSet<>(Arrays.asList("a"))).equals(Arrays.asList("https://b/1","https://a/1","https://a/2")),"refused server goes last");
   System.out.println("V45Test: "+n+" checks");
