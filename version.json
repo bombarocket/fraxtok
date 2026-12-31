@@ -1,14 +1,14 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v45/FraxTok-47.9.3.apk",
-  "sha256": "A54796A6ADBC57A301338289137F2ED2B727AB0C7E8D3DC84A5C26F72A09C133",
-  "build": 45,
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v46/FraxTok-47.9.3.apk",
+  "sha256": "C5864FB518368A67B6017688729C2563FB8CE7CA11FC9361852E3319AD2C3711",
+  "build": 46,
   "minBuild": 45,
-  "version": "v45",
-  "notes": "Итоги года, выбор для кнопки «Друзья», тихие сохранения, поиск рекламы начинается раньше. / Year recap, a choice for the Friends button, quiet saves, ad search starts earlier.",
-  "patchUrl": "https://github.com/bombarocket/fraxtok/releases/download/v45/FraxTok-v45-module.gz",
+  "version": "v46",
+  "notes": "Снежинки больше не закрывают настройки мода. / Snow no longer covers the mod settings.",
+  "patchUrl": "https://github.com/bombarocket/fraxtok/releases/download/v46/FraxTok-v46-module.gz",
   "patchAbi": 2,
-  "patchSize": 333065,
-  "patchSha256": "46f877962eaadafa5b3ec67837edee6e4e1a107b67d2d1df2bd75dfdc641668b",
-  "patchSig": "3045022100bc5d4b6a899b67b5e63175c311f194cc83a592249144cbda2405e6dcaf30781e022044a26017ea398f4626f1c70cc91dd78152eb8bd12e4fa02a3fd5ba6412a0a366",
+  "patchSize": 333191,
+  "patchSha256": "a25825cd4e4ded3b5629a2033b2767412052afe4a4dadcb154d879b1e42331c4",
+  "patchSig": "304502204d28acda988c513b104d6a3c44095406095414b4f31e0a16ffecaec58efea82a022100c15fdeb8c51657dab8e80d73180d7231840a4c49534fcd27ac9c254bb5f7fc49",
   "supportUrl": "https://t.me/fraxtok"
 }
