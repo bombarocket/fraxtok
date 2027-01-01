@@ -63,6 +63,8 @@ final class OverlayScan {
   MediaExtractor extractor=new MediaExtractor();MediaCodec decoder=null;TessBaseAPI[] tess={null};boolean running=false;int[] ocrRuns={0};
   List<byte[]> cells=new ArrayList<>();List<Double> times=new ArrayList<>();List<Cluster> open=new ArrayList<>();
   ArrayList<SkipPolicy.Segment> found=new ArrayList<>();Map<Integer,List<Cluster>> pendingShots=new HashMap<>();Rows rows=new Rows();
+  // Four full frames: a banner that hangs the whole time never pops up and is read there.
+  final boolean covers=Cover.enabled();final Bitmap[] whole=new Bitmap[4];final int[] wholeAt={-1,-1,-1,-1};List<Cover.Area> boxes=new ArrayList<>();
   try{
    extractor.setDataSource(video.getAbsolutePath());MediaFormat format=null;
    for(int i=0;i<extractor.getTrackCount();i++){MediaFormat f=extractor.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith("video/")){format=f;extractor.selectTrack(i);break;}}
@@ -90,6 +92,7 @@ final class OverlayScan {
       Image image=decoder.getOutputImage(output);
       if(image!=null)try{
        long d0=SystemClock.elapsedRealtime();rows.bind(image);byte[] grid=rows.grid();int index=cells.size();cells.add(grid);times.add(seconds);stats.frames++;
+       if(covers&&rows.h>=rows.w)for(int i=0;i<4;i++)if(whole[i]==null&&seconds*1000>=duration*(i+1)*.2){whole[i]=rows.full();wholeAt[i]=index;break;}
        List<Cluster> wanted=pendingShots.remove(index);if(wanted!=null)for(Cluster c:wanted)if(open.contains(c)&&!gone(c,cells,index))c.shot(rows.band(c),seconds);
        if(index>0){Pop p=pop(index,seconds,cells.get(index-1),grid);if(p!=null){Cluster target=null;for(Cluster c:open)if(c.touches(p)&&seconds-c.last()<=3){target=c;break;}
          if(target==null){target=new Cluster();open.add(target);target.add(p);for(int delay:SHOT_DELAYS)schedule(pendingShots,index+delay,target);}
@@ -101,18 +104,75 @@ final class OverlayScan {
      if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)outputEnd=true;
     }finally{decoder.releaseOutputBuffer(output,false);}
     double now=times.isEmpty()?0:times.get(times.size()-1);
-    for(Iterator<Cluster> it=open.iterator();it.hasNext();){Cluster c=it.next();if(outputEnd||now-c.last()>8&&now-c.first()>10||now-c.first()>26){it.remove();try{judge(context,c,cells,times,duration,automatic,found,control,tess,stats,ocrRuns);}finally{c.recycle();}}}
+    for(Iterator<Cluster> it=open.iterator();it.hasNext();){Cluster c=it.next();if(outputEnd||now-c.last()>8&&now-c.first()>10||now-c.first()>26){it.remove();try{judge(context,c,cells,times,duration,automatic,found,control,tess,stats,ocrRuns,boxes);}finally{c.recycle();}}}
    }
-   for(Cluster c:open)try{judge(context,c,cells,times,duration,automatic,found,control,tess,stats,ocrRuns);}finally{c.recycle();}
+   for(Cluster c:open)try{judge(context,c,cells,times,duration,automatic,found,control,tess,stats,ocrRuns,boxes);}finally{c.recycle();}
    open.clear();
    android.util.Log.i("AISkipLocal","Overlay scan frames="+stats.frames+" ocr="+stats.ocrMatches+"/"+ocrRuns[0]+" ms="+(SystemClock.elapsedRealtime()-began)+" dropped="+stats.dropped+" gridMs="+stats.decodeMs+" ocrMs="+stats.ocrMs+" found="+found.size());
    Collections.sort(found,(a,b)->Long.compare(a.start,b.start));
-   return SkipPolicy.standing(found.toArray(new SkipPolicy.Segment[0]),duration);
+   SkipPolicy.Segment[] marks=found.toArray(new SkipPolicy.Segment[0]);
+   if(covers)cover(context,whole,wholeAt,cells,times,duration,marks,boxes,rows.h>=rows.w,control,tess,stats);
+   return SkipPolicy.standing(marks,duration);
   }finally{
+   for(Bitmap b:whole)if(b!=null)b.recycle();
    for(Cluster c:open)c.recycle();
    if(decoder!=null){try{if(running)decoder.stop();}catch(Exception ignored){}decoder.release();}
    extractor.release();if(tess[0]!=null)tess[0].recycle();
   }
+ }
+ /** Banners that stay for most of the clip: the ones that popped up several times, and the one that never left. */
+ private static void cover(Context context,Bitmap[] whole,int[] at,List<byte[]> cells,List<Double> times,long duration,SkipPolicy.Segment[] marks,List<Cover.Area> boxes,boolean portrait,LocalVisual.Control control,TessBaseAPI[] tess,LocalVisual.Stats stats)throws Exception{
+  long began=SystemClock.elapsedRealtime(),total=0;List<Cover.Area> out=new ArrayList<>();
+  for(SkipPolicy.Segment s:marks)total+=s.end-s.start;
+  if(portrait&&SkipPolicy.standing(marks.length,total,duration))for(Cover.Area a:boxes)if(a.valid())out.add(a);
+  int still=Cover.count(Cover.still(cells));
+  boolean four=true;for(Bitmap b:whole)if(b==null)four=false;
+  Cover.Area strip=null;
+  if(four){
+   // A sponsor strip changes its picture all the time, but its edge stays in place.
+   boolean[] edges=Cover.edges(whole);
+   for(int side=0;side<2&&strip==null;side++){
+    float deep=Cover.deepest(edges,side==1);if(deep==0)continue;if(tess[0]==null)tess[0]=LocalVisual.ocr(context);List<Cover.Line> text=new ArrayList<>();
+    for(Bitmap b:whole){if(!control.active())throw new LocalVisual.Cancelled();int h=Math.round(b.getHeight()*deep),y=side==1?b.getHeight()-h:0;Bitmap part=Bitmap.createBitmap(b,0,y,b.getWidth(),h);
+     try{for(Cover.Line l:Cover.letters(tess[0],part,35))text.add(new Cover.Line(l.text,l.l,(y+l.t*h)/b.getHeight(),l.r,(y+l.b*h)/b.getHeight(),l.sure));}finally{if(part!=b)part.recycle();}}
+    strip=Cover.strip(text,edges,side==1,duration);
+    if(Bridge.prefs!=null&&Bridge.prefs.getBoolean("debug_feed",false))android.util.Log.i("AISkipLocal","Strip "+side+" deep="+deep+" text="+Cover.join(text).replace('\n',' '));
+   }
+   if(strip!=null){out.clear();out.add(strip);}
+  }
+  if(strip==null&&four&&still>=6){
+   if(tess[0]==null)tess[0]=LocalVisual.ocr(context);
+   List<Cover.Line> first=Cover.read(tess[0],whole[1],35,false);if(!control.active())throw new LocalVisual.Cancelled();
+   if(LocalEvidence.overlayOffer(Cover.join(first))){
+    List<Cover.Line> second=Cover.read(tess[0],whole[3],35,false);if(!control.active())throw new LocalVisual.Cancelled();
+    Cover.Area a=Cover.standing(first,second,cells,times,at[1],at[3],duration);
+    if(a!=null){out.clear();out.add(a);}
+   }
+  }
+  stats.ocrMs+=SystemClock.elapsedRealtime()-began;
+  android.util.Log.i("AISkipLocal","Cover still="+still+" areas="+out.size()+" ms="+(SystemClock.elapsedRealtime()-began));
+  if(!out.isEmpty())control.covers(out.toArray(new Cover.Area[0]));
+ }
+ /** One frame of a video file or address, the last one shown by the given time. Null if it cannot be decoded in 12 s. */
+ static Bitmap frame(String source,long position)throws Exception{
+  MediaExtractor extractor=new MediaExtractor();MediaCodec decoder=null;boolean running=false;long until=SystemClock.elapsedRealtime()+12000,at=position*1000;
+  try{
+   extractor.setDataSource(source);MediaFormat format=null;
+   for(int i=0;i<extractor.getTrackCount();i++){MediaFormat f=extractor.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith("video/")){format=f;extractor.selectTrack(i);break;}}
+   if(format==null)return null;extractor.seekTo(at,MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+   format.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
+   decoder=MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME));decoder.configure(format,null,null,0);decoder.start();running=true;
+   MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();boolean inputEnd=false;
+   while(SystemClock.elapsedRealtime()<until){
+    if(!inputEnd){int input=decoder.dequeueInputBuffer(2000);if(input>=0){int size=extractor.readSampleData(decoder.getInputBuffer(input),0);if(size<0){decoder.queueInputBuffer(input,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputEnd=true;}else{decoder.queueInputBuffer(input,0,size,extractor.getSampleTime(),0);extractor.advance();}}}
+    int output=decoder.dequeueOutputBuffer(info,2000);if(output<0)continue;
+    try{boolean end=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
+     if(info.size>0&&info.presentationTimeUs+40000>=at){Image image=decoder.getOutputImage(output);if(image==null)return null;try{Rows rows=new Rows();rows.bind(image);Cluster all=new Cluster();all.x0=0;all.y0=0;all.x1=GX-1;all.y1=GY-1;return rows.band(all);}finally{image.close();}}
+     if(end)return null;
+    }finally{decoder.releaseOutputBuffer(output,false);}
+   }
+   return null;
+  }finally{if(decoder!=null){try{if(running)decoder.stop();}catch(Exception ignored){}decoder.release();}extractor.release();}
  }
  static boolean sampleEnded(MediaExtractor e){return e.getSampleTime()<0;}
  /** True when the sample's first picture NAL is a non-reference frame. MediaExtractor normally hands out Annex-B
@@ -138,7 +198,7 @@ final class OverlayScan {
  static boolean gone(Cluster c,List<byte[]> cells,int index){int pre=Math.max(0,c.pops.get(0).index-1);return index<cells.size()&&index>c.pops.get(0).index+2&&changed(cells.get(index),cells.get(pre),c)<.15;}
  static void schedule(Map<Integer,List<Cluster>> pending,int index,Cluster c){List<Cluster> list=pending.get(index);if(list==null){list=new ArrayList<>(2);pending.put(index,list);}if(!list.contains(c))list.add(c);}
 
- private static void judge(Context context,Cluster c,List<byte[]> cells,List<Double> times,long duration,boolean automatic,List<SkipPolicy.Segment> found,LocalVisual.Control control,TessBaseAPI[] tess,LocalVisual.Stats stats,int[] ocrRuns)throws Exception{
+ private static void judge(Context context,Cluster c,List<byte[]> cells,List<Double> times,long duration,boolean automatic,List<SkipPolicy.Segment> found,LocalVisual.Control control,TessBaseAPI[] tess,LocalVisual.Stats stats,int[] ocrRuns,List<Cover.Area> boxes)throws Exception{
   if(!candidate(c)||c.shots.isEmpty())return;
   double[] b=bounds(c,cells,times);long start=Math.round(b[0]*1000),end=Math.min(Math.round(b[1]*1000),duration-120);
   if(end-start<900||end-start>30000)return;
@@ -166,6 +226,7 @@ final class OverlayScan {
   stats.ocrMatches++;
   SkipPolicy.Segment segment=new SkipPolicy.Segment(start,end,hits>=1?.96:.9,automatic,evidence);
   if(!segment.valid(duration))return;
+  boxes.add(new Cover.Area(start,end,c.x0/(float)GX,c.y0/(float)GY,(c.x1+1)/(float)GX,(c.y1+1)/(float)GY,evidence));
   found.add(segment);List<SkipPolicy.Segment> sorted=new ArrayList<>(found);Collections.sort(sorted,(x,y)->Long.compare(x.start,y.start));control.found(SkipPolicy.standing(sorted.toArray(new SkipPolicy.Segment[0]),duration));
  }
 
@@ -200,6 +261,8 @@ final class OverlayScan {
    byte[] out=new byte[N*3];for(int c=0;c<N;c++)if(cnt[c]>0){double yy=sr[c]/(double)cnt[c],u=sg[c]/(double)cnt[c]-128,v=sb[c]/(double)cnt[c]-128;out[c*3]=(byte)clamp(yy+1.402*v);out[c*3+1]=(byte)clamp(yy-.344*u-.714*v);out[c*3+2]=(byte)clamp(yy+1.772*u);}
    return out;
   }
+  /** The whole frame, 540 to 720 wide: enough to read a banner. */
+  Bitmap full(){Cluster all=new Cluster();all.x0=0;all.y0=0;all.x1=GX-1;all.y1=GY-1;Bitmap b=band(all);if(b.getWidth()<=720)return b;Bitmap s=Bitmap.createScaledBitmap(b,720,b.getHeight()*720/b.getWidth(),true);if(s!=b)b.recycle();return s;}
   /** Full-width band of the cluster at native resolution, upscaled on narrow videos so text is ~30 px tall for OCR. */
   Bitmap band(Cluster c){
    int top=Math.max(0,(c.y0-1)*h/GY),bottom=Math.min(h,(c.y1+2)*h/GY);if(h<w){top=0;bottom=h;}

@@ -52,7 +52,7 @@ final class Engine {
    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
    File copied=null;MediaCache.Lease lease=null;
    try{
-    File saved=cache(id,"local-overlay-v40",Bridge.prefs.getBoolean("local_auto",true));
+    File saved=cache(id,"local-overlay-v48",Bridge.prefs.getBoolean("local_auto",true));
     JSONObject old=recent(saved);if(old!=null&&old.optBoolean("complete",false)){SkipPolicy.Segment[] marks=localMarks(old.getJSONObject("analysis").getJSONArray("segments"));localFound.put(id,marks);Timeline.invalidateAll();return;}
     copied=CacheMedia.copy(video.cacheKeys,video.duration,80L*1024*1024);
     File media=copied;
@@ -60,7 +60,7 @@ final class Engine {
     while(media==null&&SystemClock.elapsedRealtime()<waitUntil&&task.version==epoch&&!Bridge.inBackground()&&wantedIds.contains(id)){lease=mediaCache().acquire(mediaKey(video),System.currentTimeMillis());if(lease!=null&&CacheMedia.unsupportedCodec(lease.file)!=null){lease.close();lease=null;}if(lease!=null){media=lease.file;break;}Thread.sleep(400);}
     if(media==null||!hasVideoTrack(media)){android.util.Log.i("AISkipLocal","Parallel local: no media "+id);return;}
     long began=SystemClock.elapsedRealtime();
-    SkipPolicy.Segment[] marks=LocalVisual.scan(Bridge.context,media,video.duration,Bridge.prefs.getBoolean("local_auto",true),new LocalVisual.Control(){
+    SkipPolicy.Segment[] marks=LocalVisual.scan(Bridge.context,media,video.duration,Bridge.prefs.getBoolean("local_auto",true),new LocalVisual.Control(){public void covers(Cover.Area[] areas){Cover.put(id,areas);}
      public boolean active(){return task.version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}
      public void found(SkipPolicy.Segment[] segments){if(active()){localFound.put(id,segments);Timeline.invalidateAll();if(id.equals(focusedId))Bridge.status=I18n.t("Локально найдено вставок: "+segments.length,"Local ad segments found: "+segments.length);}}
     },new LocalVisual.Stats());
@@ -130,20 +130,20 @@ final class Engine {
    try{
     if(version!=epoch||!Bridge.enabled())return;
     boolean bypass=forceRetry.remove(id);
-    if(bypass&&OfflineSpeech.selected())try{cache(id,"speech-ru-v40"+(Bridge.prefs.getBoolean("local_visual",true)?":banners-"+Bridge.prefs.getBoolean("local_auto",true):""),false).delete();}catch(Exception ignored){}
+    if(bypass&&OfflineSpeech.selected())try{cache(id,"speech-ru-v48"+(Bridge.prefs.getBoolean("local_visual",true)?":banners-"+Bridge.prefs.getBoolean("local_auto",true):""),false).delete();}catch(Exception ignored){}
     if(OfflineSpeech.selected()){localSpeech(this);return;}
     JSONArray localMarks=new JSONArray();
     boolean offline=!online();boolean preferCloud=!offline&&!OfflineSpeech.selected()&&Bridge.prefs.getBoolean("cloud_fallback",true)&&!Providers.key().isEmpty()&&(TrafficGuard.unmeteredWifi||Bridge.prefs.getBoolean("cloud_on_metered",true));
     if(Bridge.prefs.getBoolean("local_visual",true)&&!preferCloud){
      boolean cloud=!offline&&Bridge.prefs.getBoolean("cloud_fallback",true)&&!Providers.key().isEmpty(),scanned=false;
-     File savedLocal=cache(id,"local-overlay-v40",Bridge.prefs.getBoolean("local_auto",true));
+     File savedLocal=cache(id,"local-overlay-v48",Bridge.prefs.getBoolean("local_auto",true));
      if(bypass)savedLocal.delete();
      if(savedLocal.isFile())try{JSONObject saved=new JSONObject(read(new FileInputStream(savedLocal),64*1024));if(saved.optBoolean("complete",false)&&System.currentTimeMillis()-saved.optLong("time")<7L*86400000){localMarks=saved.getJSONObject("analysis").getJSONArray("segments");scanned=true;}}catch(Exception ignored){}
      try{
       if(!scanned&&Power.saving())Bridge.status=Power.status();
       if(!scanned&&!Power.saving()){media=CacheMedia.copy(video.cacheKeys,video.duration,80L*1024*1024);
        if(media!=null){Bridge.status=I18n.t("Локально читаем рекламные баннеры","Scanning ad banners locally");LocalVisual.Stats stats=new LocalVisual.Stats();
-        SkipPolicy.Segment[] local=LocalVisual.scan(Bridge.context,media,video.duration,Bridge.prefs.getBoolean("local_auto",true),new LocalVisual.Control(){public boolean active(){return version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}public void found(SkipPolicy.Segment[] segments){if(active()){results.put(id,new Result(segments,I18n.t("Локально: баннер","Local: banner")));Timeline.invalidateAll();try{write(savedLocal,new JSONObject().put("time",System.currentTimeMillis()).put("complete",false).put("analysis",localJson(segments)).toString());}catch(Exception ignored){}}}},stats);
+        SkipPolicy.Segment[] local=LocalVisual.scan(Bridge.context,media,video.duration,Bridge.prefs.getBoolean("local_auto",true),new LocalVisual.Control(){public void covers(Cover.Area[] areas){Cover.put(id,areas);}public boolean active(){return version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}public void found(SkipPolicy.Segment[] segments){if(active()){results.put(id,new Result(segments,I18n.t("Локально: баннер","Local: banner")));Timeline.invalidateAll();try{write(savedLocal,new JSONObject().put("time",System.currentTimeMillis()).put("complete",false).put("analysis",localJson(segments)).toString());}catch(Exception ignored){}}}},stats);
         localMarks=localJson(local).getJSONArray("segments");scanned=true;write(savedLocal,new JSONObject().put("time",System.currentTimeMillis()).put("complete",true).put("analysis",new JSONObject().put("segments",localMarks)).toString());
        }
       }
@@ -195,7 +195,7 @@ final class Engine {
  static boolean hasVideoTrack(File file){android.media.MediaExtractor e=new android.media.MediaExtractor();try{e.setDataSource(file.getAbsolutePath());for(int i=0;i<e.getTrackCount();i++)if(String.valueOf(e.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME)).startsWith("video/"))return true;}catch(Exception error){android.util.Log.w("AISkipLocal","No readable track in "+file.length()+" bytes",error);}finally{e.release();}return false;}
  static void localSpeech(Task task)throws Exception{
   OfflineSpeech.active();Video video=task.video;String id=video.id;final String statusBefore=Bridge.status;boolean scanBanners=Bridge.prefs.getBoolean("local_visual",true),autoLocal=Bridge.prefs.getBoolean("local_auto",true);
-  File cache=cache(id,"speech-ru-v40"+(scanBanners?":banners-"+autoLocal:""),false);JSONObject saved=recent(cache);if(saved!=null&&AdCategory.off()!=0&&!Power.saving()&&OfflineSpeech.unquoted(saved.optJSONObject("analysis")))saved=null; // saved by v40 or older without the text: listen again, still no API
+  File cache=cache(id,"speech-ru-v48"+(scanBanners?":banners-"+autoLocal:""),false);JSONObject saved=recent(cache);if(saved!=null&&AdCategory.off()!=0&&!Power.saving()&&OfflineSpeech.unquoted(saved.optJSONObject("analysis")))saved=null; // saved by v40 or older without the text: listen again, still no API
   final SkipPolicy.Segment[] known=offlineKnown(video);if(known.length>0){results.put(id,new Result(known,I18n.t("Без API: готовый кеш","Offline: cached marks")));Timeline.invalidateAll();}
   if(saved!=null){results.put(id,new Result(combineLocal(OfflineSpeech.read(saved.getJSONObject("analysis"),video.duration),known),I18n.t("Без API: речь","Offline: speech")));completed.add(id);Timeline.invalidateAll();return;}
   if(Power.saving()){Bridge.status=Power.status();retryAfter.put(id,SystemClock.elapsedRealtime()+60000);return;}
@@ -229,7 +229,7 @@ final class Engine {
     catch(Exception fetchError){
      File bannerSrc=visualLease!=null?visualLease.file:visualOnly;
      if(scanBanners&&bannerSrc!=null){
-      SkipPolicy.Segment[] banners=LocalVisual.scan(Bridge.context,bannerSrc,video.duration,autoLocal,new LocalVisual.Control(){
+      SkipPolicy.Segment[] banners=LocalVisual.scan(Bridge.context,bannerSrc,video.duration,autoLocal,new LocalVisual.Control(){public void covers(Cover.Area[] areas){Cover.put(id,areas);}
        public boolean active(){return !task.cancelled&&task.version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}
        public void found(SkipPolicy.Segment[] b){if(active()){results.put(id,new Result(combineLocal(combineLocal(captionMarks,b),known),I18n.t("Без API: баннер из кеша","Offline: cached banners")));Timeline.invalidateAll();}}
       },new LocalVisual.Stats());
@@ -263,7 +263,7 @@ final class Engine {
      visualThread=new Thread(()->{
       android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
       try{
-       SkipPolicy.Segment[] scanned=LocalVisual.scan(Bridge.context,vSrc,video.duration,autoLocal,new LocalVisual.Control(){
+       SkipPolicy.Segment[] scanned=LocalVisual.scan(Bridge.context,vSrc,video.duration,autoLocal,new LocalVisual.Control(){public void covers(Cover.Area[] areas){Cover.put(id,areas);}
         public boolean active(){return !task.cancelled&&task.version==epoch&&Bridge.enabled()&&!Bridge.inBackground()&&wantedIds.contains(id);}
         public void found(SkipPolicy.Segment[] banners){if(active()){synchronized(sync){liveBanners[0]=banners;results.put(id,new Result(combineLocal(combineLocal(liveSpeech[0],liveBanners[0]),known),I18n.t("Без API: баннер и речь","Offline: banner & speech")));}Timeline.invalidateAll();}}
        },new LocalVisual.Stats());

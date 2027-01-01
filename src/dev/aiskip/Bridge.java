@@ -19,7 +19,7 @@ public final class Bridge {
  static volatile List<?> feed=Collections.emptyList(); static Object lastFeed;
  static final SkipPolicy POLICY=new SkipPolicy(); static volatile String currentId="";
  static WeakReference<Object> controller=new WeakReference<>(null);
- static String chipTag="";static TextView chip;static volatile boolean ownVideo;static long lastTick;static long lastDuration,lastLocalRetry;static volatile long lastPosition,lastPositionAt;
+ static String chipTag="";static View chip;static volatile boolean ownVideo;static long lastTick;static long lastDuration,lastLocalRetry;static volatile long lastPosition,lastPositionAt;
  static boolean initialized,initQueued,lifecycleRegistered;
  static void registerLifecycle(Application app){
   if(lifecycleRegistered||app==null)return;
@@ -27,8 +27,8 @@ public final class Bridge {
   app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
    public void onActivityCreated(Activity a,Bundle b){if(activity.get()==null)activity=new WeakReference<>(a);}
    public void onActivityStarted(Activity a){if(started++==0&&backgroundSince>0)MAIN.postDelayed(()->Updater.check(false),1500);backgroundSince=0;if(activity.get()==null)activity=new WeakReference<>(a);}
-   public void onActivityResumed(Activity a){backgroundSince=0;activity=new WeakReference<>(a);MAIN.post(()->{ModUi.attach(a);Updater.onResume(a);});}
-   public void onActivityPaused(Activity a){if(activity.get()==a){activity=new WeakReference<>(null);hideChip();}}
+   public void onActivityResumed(Activity a){backgroundSince=0;activity=new WeakReference<>(a);MAIN.post(()->{ModUi.attach(a);Updater.onResume(a);Controls.resumed(a);});}
+   public void onActivityPaused(Activity a){Controls.paused();Recent.paused();if(activity.get()==a){activity=new WeakReference<>(null);hideChip();}}
    public void onActivityStopped(Activity a){if(activity.get()==a)activity=new WeakReference<>(null);if(--started<=0){started=0;backgroundSince=System.currentTimeMillis();}} public void onActivitySaveInstanceState(Activity a,Bundle b){} public void onActivityDestroyed(Activity a){}
   });
  }
@@ -102,7 +102,7 @@ public final class Bridge {
   try{
    if(prefs==null||duration<=0)return;
    boolean analyzing=enabled();
-   if(!analyzing&&!ExactDisplay.enabled()&&!WatchHistory.enabled())return;
+   if(!analyzing&&!ExactDisplay.enabled()&&!WatchHistory.enabled()&&!PauseBar.enabled()&&!Recent.enabled())return;
    Object aweme=getAweme(player);if(aweme==null)return;
    String id=String.valueOf(call(aweme,"getAid"));if(id.isEmpty()||id.equals("null"))return;
    Object video=call(aweme,"getVideo");if(video==null)return;
@@ -113,11 +113,13 @@ public final class Bridge {
    }
    long now=SystemClock.elapsedRealtime();boolean changed=!id.equals(currentId);
    boolean networkChanged=analyzing&&Engine.position(id,position);
-   if(changed){ownVideo=Engine.ownAuthor(aweme);if(prefs.getBoolean("debug_feed",false))android.util.Log.i("AISkip","Focus "+id+" aiLabel="+FeedFilters.aiGenerated(aweme));currentId=id;lastLocalRetry=now;POLICY.reset(id);controller=new WeakReference<>(player);android.util.Log.i("AISkip","Focus "+id+" duration="+duration);if(analyzing)Engine.focus(aweme,feed);ExactDisplay.focus(aweme,id);MAIN.post(Bridge::hideChip);Timeline.invalidateAll();}
-   WatchHistory.seen(aweme,id,position);FeedStats.tick(id,now);
+   if(changed){ownVideo=Engine.ownAuthor(aweme);if(prefs.getBoolean("debug_feed",false))android.util.Log.i("AISkip","Focus "+id+" aiLabel="+FeedFilters.aiGenerated(aweme));currentId=id;lastLocalRetry=now;POLICY.reset(id);controller=new WeakReference<>(player);android.util.Log.i("AISkip","Focus "+id+" duration="+duration);if(analyzing)Engine.focus(aweme,feed);ExactDisplay.focus(aweme,id);MAIN.post(()->{hideChip();Recent.focus(id);});Cover.focus(id);Timeline.invalidateAll();}
+   WatchHistory.seen(aweme,id,position);Recent.seen(aweme,id,position);FeedStats.tick(id,now);
    if(!changed&&now-lastTick<85)return;lastTick=now;lastDuration=duration;lastPosition=position;lastPositionAt=now;
+   if(!changed&&chipTag.startsWith("pause:"))MAIN.post(()->{if(chipTag.startsWith("pause:"))hideChip();});
+   MAIN.removeCallbacks(PauseBar.ASK);MAIN.postDelayed(PauseBar.ASK,1300);
    if(ownVideo||!analyzing)return;
-   MAIN.removeCallbacks(PAUSE);MAIN.postDelayed(PAUSE,1600);
+   Cover.tick(id,position);
    if(!changed&&networkChanged)Engine.focus(aweme,feed);
    if(!changed&&now-lastLocalRetry>15000){lastLocalRetry=now;Engine.focus(aweme,feed);}
    Engine.Result result=Engine.get(id);
@@ -126,7 +128,7 @@ public final class Bridge {
    SkipPolicy.Segment segment=POLICY.update(id,position,duration,now,AdCategory.gate(prefs.getBoolean("skip_all",true)?SkipPolicy.aggressive(result.segments):result.segments,off),prefs.getBoolean("auto",true));
    if(segment!=null){MAIN.post(()->seek(player,id,segment.end,duration,segment,position,true));return;}
    SkipPolicy.Segment manual=POLICY.manual(position,duration,AdCategory.gate(result.segments,off));
-   if(manual!=null&&(!manual.clear||manual.confidence<.9||position>manual.start+650||!prefs.getBoolean("auto",true))){
+   if(manual!=null&&!(manual.confidence<=SkipPolicy.STANDING&&Cover.covers(id,position))&&(!manual.clear||manual.confidence<.9||position>manual.start+650||!prefs.getBoolean("auto",true))){
     MAIN.post(()->{if(id.equals(currentId)&&lastPosition>=manual.start&&lastPosition<manual.end-300)showChip(id+":"+manual.start,off!=0&&manual.kind().off(off)?manual.kind().title()+I18n.t(" · Пропустить"," · Skip"):I18n.t("Пропустить рекламу","Skip ad"),()->seek(player,id,manual.end,duration,manual,lastPosition,true),2000);});
    }else if(chipTag.startsWith(id+":"))MAIN.post(Bridge::hideChip);
   }catch(Throwable t){android.util.Log.w("AISkip","Playback hook: "+t.getClass().getSimpleName());}
@@ -151,14 +153,15 @@ public final class Bridge {
    },4000);}
   }catch(Throwable t){status=I18n.t("Не удалось перемотать этот ролик","Could not seek this video");android.util.Log.w("AISkip","Seek failed: "+t.getClass().getSimpleName());}
  }
- static void showChip(String tag,String text,Runnable action,long timeout){
+ static void showChip(String tag,String text,Runnable action,long timeout){showBar(tag,new String[]{text},new Runnable[]{action},timeout);}
+ /** One pill at the top of the video with one or several actions. */
+ static void showBar(String tag,String[] texts,Runnable[] actions,long timeout){
   Activity a=recoverActivity();if(a==null||a.isFinishing())return;if(tag.equals(chipTag))return;hideChip();
-  try{FrameLayout root=a.findViewById(android.R.id.content);if(root==null)return;TextView v=new TextView(a);chip=v;chipTag=tag;v.setText(text);v.setTextColor(Color.WHITE);v.setTextSize(14);v.setGravity(Gravity.CENTER);v.setPadding(dp(a,16),dp(a,10),dp(a,16),dp(a,10));GradientDrawable bg=new GradientDrawable();bg.setColor(0xED242424);bg.setCornerRadius(dp(a,18));v.setBackground(bg);v.setElevation(dp(a,8));v.setOnClickListener(x->{hideChip();action.run();});FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);lp.topMargin=dp(a,100);root.addView(v,lp);MAIN.postDelayed(()->{if(chip==v)hideChip();},timeout);}catch(Throwable ignored){}
+  try{FrameLayout root=a.findViewById(android.R.id.content);if(root==null)return;LinearLayout bar=new LinearLayout(a);chip=bar;chipTag=tag;GradientDrawable bg=new GradientDrawable();bg.setColor(0xED242424);bg.setCornerRadius(dp(a,18));bar.setBackground(bg);bar.setElevation(dp(a,8));bar.setGravity(Gravity.CENTER_VERTICAL);
+   for(int i=0;i<texts.length;i++){final Runnable action=actions[i];if(i>0){View line=new View(a);line.setBackgroundColor(0x29FFFFFF);bar.addView(line,new LinearLayout.LayoutParams(Math.max(1,dp(a,1)),dp(a,18)));}
+    TextView v=new TextView(a);v.setText(texts[i]);v.setTextColor(Color.WHITE);v.setTextSize(14);v.setSingleLine(texts.length>1);v.setGravity(Gravity.CENTER);v.setPadding(dp(a,16),dp(a,texts.length>1?13:10),dp(a,16),dp(a,texts.length>1?13:10));v.setOnClickListener(x->{hideChip();action.run();});bar.addView(v,new LinearLayout.LayoutParams(-2,-2));}
+   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);lp.topMargin=dp(a,100);root.addView(bar,lp);MAIN.postDelayed(()->{if(chip==bar)hideChip();},timeout);}catch(Throwable ignored){}
  }
- static String pauseAsked="";
- /** No progress tick for 1.6 s means the video is paused: offer a one-tap missed-ad report, once per video. */
- static final Runnable PAUSE=()->{try{String id=currentId;if(id==null||id.equals(pauseAsked)||!chipTag.isEmpty()||!prefs.getBoolean("report_chip",true))return;if(SystemClock.elapsedRealtime()-lastPositionAt<1500)return;Activity on=recoverActivity();if(on==null||!on.hasWindowFocus()||!videoShown(on.getWindow().getDecorView(),on.getWindow().getDecorView().getWidth()))return;pauseAsked=id;long pos=lastPosition;
-  showChip("report:"+id,I18n.t("Тут реклама? Сообщить","Ad here? Report"),()->{Activity a=recoverActivity();if(a!=null)AdReport.confirm(a,"missed_ad",id,pos);},5000);}catch(Throwable ignored){}};
  /** Leaving the feed (inbox, profile) also stops the ticks. The question only makes sense with the video on screen. */
  static boolean videoShown(View v,int width){
   if(v==null||!v.isShown())return false;

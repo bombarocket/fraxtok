@@ -32,7 +32,10 @@ final class Captions {
  static String load(List<String> urls){
   return load(urls,null);
  }
- private static String load(List<String> urls,Fetch fetch){
+ private static String load(List<String> urls,Fetch fetch){return load(urls,fetch,24000);}
+ /** Subtitles of any length, for reading rather than for the analysis. */
+ static String whole(List<String> urls){return load(urls,null,256*1024);}
+ private static String load(List<String> urls,Fetch fetch,int most){
   long deadline=System.currentTimeMillis()+3500;
   for(String url:urls){
    if(System.currentTimeMillis()>=deadline||fetch!=null&&fetch.closed)break;HttpURLConnection c=null;
@@ -42,7 +45,7 @@ final class Captions {
     Engine.track(c);if(fetch!=null)fetch.connection=c;
     if(c.getResponseCode()!=200||c.getContentLength()>256*1024)continue;
     String text=Engine.read(c.getInputStream(),256*1024).replace("\u0000","");
-    if(text.contains("-->")&&text.length()<=24000)return text;
+    if(text.contains("-->")&&text.length()<=most)return text;
    }catch(Exception ignored){}finally{if(c!=null){Engine.untrack(c);c.disconnect();}if(fetch!=null)fetch.connection=null;}
   }return "";
  }

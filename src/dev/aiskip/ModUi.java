@@ -124,6 +124,12 @@ final class ModUi {
   card.addView(row(theme,"ic_clock",I18n.t("Длиннее чем","Longer than"),max,()->lengthSheet(a,theme,FeedFilters.MAX,new int[]{0,60,180,300,600},max)));
   TextView count=value(a,String.valueOf(FeedFilters.authors().size()));
   card.addView(row(theme,"ic_eye_closed",I18n.t("Скрытые авторы","Hidden authors"),count,()->authorsSheet(a,theme,count)));
+  heading(a,theme,body,I18n.t("Управление","Controls"));LinearLayout control=card(theme);body.addView(control);
+  control.addView(quiet(theme,I18n.t("Листать кнопками громкости","Scroll with volume keys"),"ic_settings",Controls.VOLUME,false,null));
+  control.addView(quiet(theme,I18n.t("Листать с наушников","Scroll with headset buttons"),"ic_live",Controls.HEADSET,false,()->{if(!Controls.on(Controls.HEADSET))Controls.stop();}));
+  control.addView(quiet(theme,I18n.t("Кнопки на паузе: текст, часть 2","Pause buttons: text, part 2"),"ic_star",PauseBar.KEY,true,null));
+  control.addView(quiet(theme,I18n.t("Вернуть ролик после обновления ленты","Offer the last video after a refresh"),"ic_restart",Recent.KEY,true,null));
+  note(a,theme,body,I18n.t("Громкость меняется, если кнопку держать. На наушниках листают кнопки «вперёд» и «назад», пауза ставит видео на паузу. Последние 30 роликов лежат в «Истории просмотров», даже если она выключена.","Hold a volume key to change the volume. On a headset, next and previous scroll and pause pauses the video. The last 30 videos are listed in Watch history even when it is off."));
   heading(a,theme,body,I18n.t("Отображение","Display"));LinearLayout display=card(theme);body.addView(display);
   display.addView(toggle(a,theme,I18n.t("Точные числа","Full counts"),ExactDisplay.COUNTS,false,"ic_settings"));
   display.addView(toggle(a,theme,I18n.t("Дата и время публикации","Publication date and time"),ExactDisplay.DATES,false,"ic_clock"));
@@ -222,11 +228,12 @@ final class ModUi {
       TextView kinds=value(a,kindSummary());
       top.addView(row(theme,"ic_ads",I18n.t("Какую рекламу пропускать","Which ads to skip"),kinds,()->openPage(a,theme,I18n.t("Какую рекламу пропускать","Which ads to skip"),b->kinds(a,theme,b,kinds))));
       top.addView(toggle(a,theme,I18n.t("Отмечать рекламу на шкале","Show ad markers on timeline"),"marks",true));
+      top.addView(quiet(theme,I18n.t("Закрывать баннеры, которые висят весь ролик","Cover banners that stay for the whole video"),"ic_viewers_off",Cover.KEY,true,null));
       top.addView(toggle(a,theme,I18n.t("Кнопка «Сообщить» на паузе","«Report» button on pause"),"report_chip",true));
       top.addView(toggle(a,theme,I18n.t("Общая база рекламы","Shared ad list"),"ad_base",true));
       top.addView(shareToggle(a,theme));
       top.addView(row(theme,"ic_settings",I18n.t("Все настройки","All settings"),null,()->openPage(a,theme,I18n.t("Все настройки","All settings"),b->adSkip(a,theme,b,true))));
-      note(a,theme,body,I18n.t("Мод не нашёл рекламу? Поставь видео на паузу на рекламе: внизу появится кнопка «Тут реклама? Сообщить».","Missed an ad? Pause the video on it and tap «Report»."));
+      note(a,theme,body,I18n.t("Мод не нашёл рекламу? Поставь видео на паузу на рекламе и нажми сверху «Тут реклама?».","Missed an ad? Pause the video on it and tap “Ad here?” at the top."));
       heading(a,theme,body,I18n.t("Статистика","Statistics"));LinearLayout st=card(theme);body.addView(st);
       st.addView(row(theme,"ic_ads",I18n.t("Пропущено реклам","Ads skipped"),value(a,String.valueOf(SkipStats.skips())),()->{}));
       st.addView(row(theme,"ic_clock",I18n.t("Сэкономлено времени","Time saved"),value(a,SkipStats.duration(SkipStats.savedMs(),I18n.ru())),()->{}));

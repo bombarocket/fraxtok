@@ -80,6 +80,8 @@ final class WatchHistory {
  }
  private static void show(Activity a,Object theme,LinearLayout list,List<Item> items,String query){
   try{list.removeAllViews();
+   // With the history off the page still lists what was watched since TikTok started; nothing of it is written down.
+   if(!enabled()&&query.trim().isEmpty()){List<Item> recent=Recent.list();if(!recent.isEmpty()){ModUi.heading(a,theme,list,I18n.t("Последние ролики","Latest videos"));items=recent;}}
    if(items.isEmpty()){ModUi.note(a,theme,list,!query.trim().isEmpty()?I18n.t("Ничего не нашлось.","Nothing found."):enabled()?I18n.t("Пока пусто. Посмотри пару роликов и вернись.","Empty for now. Watch a few videos and come back."):I18n.t("Включи запоминание, и просмотренные ролики появятся здесь.","Turn it on and watched videos will appear here."));return;}
    LinearLayout card=ModUi.card(theme);SimpleDateFormat f=new SimpleDateFormat("d MMM, HH:mm",Locale.getDefault());
    for(Item it:items){String text=it.text.replaceAll("\\s+"," ").trim();if(text.length()>70)text=text.substring(0,70).trim()+"…";

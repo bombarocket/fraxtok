@@ -4,7 +4,7 @@ import com.googlecode.tesseract.android.TessBaseAPI;import java.io.*;import java
 
 /** Experimental known VPN banner detector. No URL, HTTP, microphone or screen-capture access. */
 public final class LocalVisual {
- public interface Control {boolean active();void found(SkipPolicy.Segment[] segments);}
+ public interface Control {boolean active();void found(SkipPolicy.Segment[] segments);default void covers(Cover.Area[] areas){}}
  public static final class Cancelled extends IOException {}
  public static final class Stats {public int frames,ocrMatches,dropped;public long decodeMs,ocrMs;}
  private static void active(Control c)throws Cancelled{if(!c.active())throw new Cancelled();}

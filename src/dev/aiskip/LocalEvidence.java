@@ -31,6 +31,8 @@ public final class LocalEvidence {
  private static final java.util.Set<String> NOT_A_NAME=new java.util.HashSet<>(java.util.Arrays.asList("ЛУЧШИЙ","БЕСПЛАТНЫЙ","ОБЫЧНЫЙ","ЛЮБОЙ","ЭТОТ","ТВОЙ","СВОЙ","МОЙ","ЧЕРЕЗ","НУЖЕН","ВКЛЮЧИ","ВКЛЮЧИЛ","ВКЛЮЧАЙ","ВЫКЛЮЧИ","БЕЗ","FREE","BEST","YOUR","WITH","FAST","ТОП","НОВЫЙ","ПЛАТНЫЙ","КАКОЙ","ТАКОЙ","ПРОСТО","ДАЖЕ","ПРОСТОЙ","ТАКОЕ","ЗАЧЕМ","ПОЧЕМУ","ВКЛЮЧЕННЫЙ","ВКЛЮЧЁННЫЙ","ХОРОШИЙ"));
  /** A word in capitals right before "VPN" on an overlay that popped up is a product logo ("MUMU VPN", OCR-garbled "МУМО VPN"). */
  static boolean logoVpn(String text){java.util.regex.Matcher m=LOGO_VPN.matcher(text);while(m.find())if(!NOT_A_NAME.contains(m.group(1)))return true;return false;}
+ /** A skin or case site's logo on its own: one word in capitals ("DASTSKIN"). */
+ private static final java.util.regex.Pattern LOGO_SKIN=java.util.regex.Pattern.compile("(?<![\\p{L}0-9])(?!SHOW|LOWER|UPPER|SUIT|BRIEF|STAIR|BOOK|NUT|BACK|RAIN|AIR|TEAR|GUM|DEW|BEAR|DEER|SNAKE|SHEEP|FORE|PIG|BUCK|OIL)[A-Z]{3,12}(?:SKINS?|CASES?|DROP)(?![\\p{L}0-9])");
  /** The address alone is the whole pitch of a case, skin or betting site ("bee-case.gg"). */
  static final java.util.regex.Pattern JUNK_DOMAIN=java.util.regex.Pattern.compile("(?iu)(?<![a-z0-9])(?!showcase|alphabet)[a-z0-9-]*(?:case|drop|skin|casino|slots|upgrade|(?:bet(?![a-z])))[a-z0-9-]*\\s?[.,]\\s?(?:gg|com|ru|net|org|pro|io|bet|win|fun|top|xyz|site|online)(?![a-z])");
  /** The call "установи", not the ordinary button or verb "установить". */
@@ -49,6 +51,8 @@ public final class LocalEvidence {
   boolean namedVpn=QUOTED_VPN.matcher(low).find()||s.contains("глушилкаvpn")||logoVpn(Normalizer.normalize(text,Normalizer.Form.NFKC));
   // A key shop's name next to what it sells is its sticker, even when the "clicked and took it" line was not read.
   boolean shop=s.contains("ggsel")&&(s.contains("распродаж")||s.contains("подписк")||s.contains("донат")||s.contains("софт")||s.contains("игры")||s.contains("взял"));
-  return namedVpn||shop||money&&take||click&&(brand||money)||stores>=3||stores>=2&&(money||take||click);
+  // A present for subscribing to a Telegram channel is a paid insert; a bare "subscribe" is not.
+  boolean gift=s.contains("подар")&&s.contains("подписк")&&(s.contains("telegram")||s.contains("телеграм"));
+  return namedVpn||shop||gift||LOGO_SKIN.matcher(Normalizer.normalize(text,Normalizer.Form.NFKC)).find()||money&&take||click&&(brand||money)||stores>=3||stores>=2&&(money||take||click);
  }
 }

@@ -57,16 +57,16 @@ final class WhatsNew {
   title.setLetterSpacing(-.035f);title.setPadding(0,dp(10),0,0);
   if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
   intro.addView(title);header.addView(intro,FULL,AUTO);body.addView(header,FULL,AUTO);
-  if(Season.on())item(body,5,MUTED,t("Итоги года","Your year"),
-   t("Две картинки для истории: про рекламу с огоньком и про переписки. Ниже цифры подробнее. Считается на телефоне.","A picture for your story: skipped ads, streak and chats. Open it in the mod settings, the snow switch is there too."));
-  item(body,2,MUTED,t("Новые сообщения в «Поделиться»","New messages in the share panel"),
-   t("Рядом с огоньком видно, сколько сообщений тебя ждёт. Прочитаешь чат, и цифра пропадёт.","Next to the streak you see how many messages wait from this person: +6. Read the chat and the number goes away."));
-  item(body,1,MUTED,t("Тихие сохранения","Quiet saves"),
-   t("Закладка без уведомления автору. Включается в «Режиме призрака», ролики лежат в списке на телефоне.","A bookmark the author is not told about. Turn it on in Ghost mode, the videos stay in a list on your phone."));
-  item(body,2,MUTED,t("Кнопка «Друзья» на выбор","Choose the Friends button"),
-   t("Там может идти лента роликов или историй вероятных знакомых. Настройки мода → Фильтры ленты.","It can play videos or stories of people you may know. Mod settings → Feed filters."));
-  item(body,0,MUTED,t("Кнопка диктовки не мешает","Dictation button stays in place"),
-   t("Больше не висит поверх меню сообщения и других окон.","It no longer covers the message menu and other windows."));
+  item(body,0,MUTED,t("Текст из видео","Text from a video"),
+   t("Поставь ролик на паузу и нажми «Текст»: надписи с экрана, речь и описание можно скопировать.","Pause a video and tap Text: copy what is written, said and captioned."));
+  item(body,5,MUTED,t("Следующая часть","The next part"),
+   t("Если в описании «часть 1», на паузе есть кнопка «Часть 2». Мод сам найдёт её у автора.","If the caption says part 1, the pause bar has Part 2. The mod finds it among the author's videos."));
+  item(body,4,MUTED,t("Ролик не потеряется","No more lost videos"),
+   t("Лента обновилась сама? Сверху появится «Вернуть прошлый ролик».","Did the feed refresh by itself? Tap Back to the last video at the top."));
+  item(body,1,MUTED,t("Листать без рук","Scroll hands-free"),
+   t("Кнопками громкости или с наушников. Включается в настройках мода → Фильтры ленты.","With volume keys or a headset. Turn it on in mod settings → Feed filters."));
+  item(body,2,MUTED,t("Баннеры на весь ролик","Banners over the whole video"),
+   t("Рекламу, которая висит поверх видео, мод закрывает плашкой. Её можно показать обратно.","An ad that hangs over the video is covered. You can show it again."));
   LinearLayout actions=column();actions.setPadding(dp(22),dp(14),dp(22),dp(21));
   Button ok=new Button(a);ok.setAllCaps(false);ok.setText(t("Понятно","Got it"));ok.setTextSize(16);
   ok.setTextColor(0xff14211d);ok.setTypeface(Typeface.DEFAULT_BOLD);ok.setStateListAnimator(null);
@@ -75,8 +75,6 @@ final class WhatsNew {
   root.addView(actions,FULL,AUTO);
   int width=Math.min(dp(412),a.getResources().getDisplayMetrics().widthPixels-dp(32));
   dialog.setContentView(root,new ViewGroup.LayoutParams(FULL,AUTO));w.setLayout(width,AUTO);
-  // Snow falls behind the text: the card itself gives its background to the frame.
-  if(Season.snow())root.post(()->{FrameLayout f=dialog.findViewById(android.R.id.content);if(f!=null&&f.findViewWithTag("fraxtok-winter")==null){f.setBackground(root.getBackground());f.setClipToOutline(true);root.setBackground(null);View s=new Season.Snow(a,0,false,true);s.setTag("fraxtok-winter");f.addView(s,0,new FrameLayout.LayoutParams(FULL,FULL));}});
   return dialog;
  }
  private void item(LinearLayout parent,int index,int color,String title,String description){

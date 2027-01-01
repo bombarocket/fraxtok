@@ -134,15 +134,17 @@ final class Friends {
   android.util.Log.i("AISkip","Friends people="+people.size()+" more="+(token!=null));return people.size()>before;
  }
  private static void keep(Person<Object> p,Object list){if(list instanceof List)for(Object v:(List<?>)list)if(v!=null&&text(v,"getAid").matches("[0-9]{5,25}"))p.ready.add(v);}
+ static final class Posts{List<?> items=new ArrayList<>();long cursor;boolean more;}
  /** The request TikTok makes when a profile opens. */
- private static void videos(Person<Object> p)throws Exception{
+ static Posts posts(String uid,String sec,long cursor,int count)throws Exception{
   Method posts=null;for(Method m:Class.forName("X.08yN",true,Bridge.context.getClassLoader()).getDeclaredMethods())if(m.getName().equals("LJFF")&&m.getParameterTypes().length==16&&m.getReturnType().getSimpleName().equals("FeedItemList"))posts=m;
   if(posts==null)throw new NoSuchMethodException("posts");posts.setAccessible(true);
-  Object headers=posts.getParameterTypes()[10].getDeclaredConstructor().newInstance(),r=posts.invoke(null,false,p.uid,p.sec,0,p.cursor,PAGE,null,0,0,0,headers,"",false,"others_homepage",null,0);
-  if(r==null){p.done=true;return;}keep(p,Bridge.call(r,"getItems"));
+  Object headers=posts.getParameterTypes()[10].getDeclaredConstructor().newInstance(),r=posts.invoke(null,false,uid,sec,0,cursor,count,null,0,0,0,headers,"",false,"others_homepage",null,0);
+  Posts out=new Posts();if(r==null)return out;Object items=Bridge.call(r,"getItems");if(items instanceof List)out.items=(List<?>)items;
   long at=0;boolean more=false;try{at=((Number)Followers.field(r,"maxCursor")).longValue();Object h=Followers.field(r,"hasMore");more=h instanceof Boolean?(Boolean)h:((Number)h).intValue()!=0;}catch(NoSuchFieldException e){warn("cursor",e);}
-  p.done=!more||at==0||at==p.cursor;p.cursor=at;
+  out.more=more&&at!=0&&at!=cursor;out.cursor=at;return out;
  }
+ private static void videos(Person<Object> p)throws Exception{Posts r=posts(p.uid,p.sec,p.cursor,PAGE);keep(p,r.items);p.done=!r.more;p.cursor=r.cursor;}
  /** One request for everybody: each answer is TikTok's own card with all stories of one person, photos included. */
  private static List<Object> cards(List<Person<Object>> all)throws Exception{
   Class<?> type=Class.forName("com.ss.android.ugc.aweme.story.api.StoryApi",true,Bridge.context.getClassLoader());Field f=type.getDeclaredField("LIZIZ");f.setAccessible(true);
