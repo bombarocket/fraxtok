@@ -12,13 +12,14 @@ import top.canyie.pine.callback.MethodHook;
 /** What the "Friends" tab plays: friends as in TikTok, or videos and stories of people you may know. The tab stays TikTok's own, only its list is replaced. */
 final class Friends {
  static final String KEY="friends_button";
+ private static final String SEEN="friends_seen";private static final long SEEN_FOR=86400000;
  static final int OWN=0,VIDEOS=1,STORIES=2;
- private static final int PEOPLE=20,BATCH=5,PAGE=6,REFRESH=1;private static final long FRESH=600000;
+ private static final int PEOPLE=30,BATCH=5,PAGE=6,STORY_PAGE=10,REFRESH=1;private static final long FRESH=600000;
  /** One person and what is already loaded from them but not shown yet. */
  static final class Person<T>{String uid="",sec="";boolean story,done;long cursor;final ArrayDeque<T> ready=new ArrayDeque<>();}
  private static final ExecutorService net=Executors.newFixedThreadPool(BATCH,r->{Thread t=new Thread(r,"FraxTok-friends");t.setDaemon(true);return t;});
  // Guarded by the class lock: TikTok asks for one page at a time.
- private static List<Person<Object>> people=new ArrayList<>();private static long peopleAt;private static int peopleMode;private static final int[] turn={0};private static final Set<String> shown=new HashSet<>();
+ private static final List<Person<Object>> people=new ArrayList<>();private static String token;private static Map<String,Long> seen;private static long peopleAt;private static int askedMode,peopleMode;private static final int[] turn={0};private static final Set<String> shown=new HashSet<>();
  private Friends(){}
  static int mode(){int m=Bridge.prefs==null?0:Bridge.prefs.getInt(KEY,0);return m==VIDEOS||m==STORIES?m:OWN;}
  static String modeName(int m){return m==VIDEOS?I18n.t("Ролики знакомых","Videos of people you may know"):m==STORIES?I18n.t("Истории знакомых","Stories of people you may know"):I18n.t("Друзья, как в TikTok","Friends, as in TikTok");}
@@ -46,15 +47,17 @@ final class Friends {
 
  // ---- pages, never on the main thread
  private static synchronized Object response(ClassLoader cl,int mode,boolean refresh)throws Exception{
-  if(peopleMode!=mode||people.isEmpty()||refresh&&SystemClock.elapsedRealtime()-peopleAt>FRESH){
-   List<Person<Object>> all=load();if(all.isEmpty())throw new IllegalStateException("no people");
-   if(mode==STORIES){List<Person<Object>> with=new ArrayList<>();for(Person<Object> p:all)if(p.story)with.add(p);if(with.isEmpty()){say(I18n.t("Историй у знакомых сейчас нет, показываю ролики","No stories right now, showing videos"));mode=VIDEOS;}else all=with;}
-   people=all;peopleAt=SystemClock.elapsedRealtime();peopleMode=mode;turn[0]=0;shown.clear();
+  if(askedMode!=mode||people.isEmpty()||refresh&&SystemClock.elapsedRealtime()-peopleAt>FRESH){
+   people.clear();token=null;askedMode=peopleMode=mode;turn[0]=0;shown.clear();
+   if(!more(null))throw new IllegalStateException("no people");
+   peopleAt=SystemClock.elapsedRealtime();
   }
+  // Without stories the tab plays videos until the list of people is loaded again.
   if(peopleMode==STORIES){
-   List<Object> out=refresh?cards(people):new ArrayList<>();if(refresh&&out.isEmpty())throw new IllegalStateException("no stories");
-   android.util.Log.i("AISkip","Friends stories people="+out.size());return wrap(cl,out,false);
-  }
+   List<Object> out=stories(refresh);
+   if(!out.isEmpty()||!refresh)return wrap(cl,out,token!=null||!waiting().isEmpty());
+   say(I18n.t("Историй у знакомых сейчас нет, показываю ролики","No stories right now, showing videos"));peopleMode=VIDEOS;
+  }else if(!refresh&&token!=null)try{more(token);}catch(Exception e){warn("more people",e);}
   List<Object> out=page();
   // Everything was shown already: a pull down starts over.
   if(out.isEmpty()&&refresh){shown.clear();turn[0]=0;for(Person<Object> p:people){p.ready.clear();p.cursor=0;p.done=false;}out=page();}
@@ -62,6 +65,35 @@ final class Friends {
   boolean more=false;for(Person<Object> p:people)more|=!p.done||!p.ready.isEmpty();
   android.util.Log.i("AISkip","Friends page mode="+peopleMode+" refresh="+refresh+" videos="+out.size()+" more="+more);
   return wrap(cl,out,more);
+ }
+ // TikTok gives people you may know in pages. Stories are shown from everyone in that list, and those who were not
+ // shown for the longest time go first, so pulling the feed down brings other people.
+ private static List<Person<Object>> waiting(){List<Person<Object>> out=new ArrayList<>();for(Person<Object> p:people)if(p.story&&!shown.contains(p.uid))out.add(p);return out;}
+ private static List<Object> stories(boolean refresh)throws Exception{
+  if(seen==null)seen=readSeen(Bridge.prefs.getString(SEEN,""),System.currentTimeMillis());
+  if(refresh)shown.clear();
+  List<Object> out=new ArrayList<>();
+  for(int round=0;round<3&&out.size()<PAGE;round++){
+   for(int i=0;i<4&&token!=null&&fresh(waiting(),seen)<STORY_PAGE;i++)try{more(token);}catch(Exception e){if(waiting().isEmpty())throw e;warn("more people",e);break;}
+   List<Person<Object>> all=longestAgo(waiting(),seen),part=new ArrayList<>(all.subList(0,Math.min(STORY_PAGE,all.size())));if(part.isEmpty())break;
+   try{out.addAll(cards(part));}catch(Exception e){if(out.isEmpty())throw e;warn("more stories",e);break;}long now=System.currentTimeMillis();for(Person<Object> p:part){shown.add(p.uid);seen.put(p.uid,now);}
+  }
+  Bridge.prefs.edit().putString(SEEN,writeSeen(seen)).apply();
+  android.util.Log.i("AISkip","Friends stories refresh="+refresh+" shown="+out.size()+" waiting="+waiting().size()+" people="+people.size()+" more="+(token!=null));return out;
+ }
+ static <T> int fresh(List<Person<T>> all,Map<String,Long> seen){int n=0;for(Person<T> p:all)if(!seen.containsKey(p.uid))n++;return n;}
+ /** Never shown first, then the ones shown longest ago; TikTok's order otherwise. */
+ static <T> List<Person<T>> longestAgo(List<Person<T>> all,Map<String,Long> seen){
+  List<Person<T>> out=new ArrayList<>(all);Collections.sort(out,(a,b)->{Long x=seen.get(a.uid),y=seen.get(b.uid);return Long.compare(x==null?0:x,y==null?0:y);});return out;
+ }
+ static Map<String,Long> readSeen(String s,long now){
+  Map<String,Long> out=new LinkedHashMap<>();
+  for(String one:s.split(",")){String[] p=one.split(":");if(p.length==2&&p[0].matches("[0-9]{1,25}")&&p[1].matches("[0-9]{1,15}")){long at=Long.parseLong(p[1]);if(at<=now&&now-at<SEEN_FOR)out.put(p[0],at);}}
+  return out;
+ }
+ static String writeSeen(Map<String,Long> seen){
+  List<Map.Entry<String,Long>> all=new ArrayList<>(seen.entrySet());Collections.sort(all,(a,b)->Long.compare(b.getValue(),a.getValue()));
+  StringBuilder b=new StringBuilder();for(int i=0;i<all.size()&&i<400;i++)b.append(i==0?"":",").append(all.get(i).getKey()).append(':').append(all.get(i).getValue());return b.toString();
  }
  private static List<Object> page()throws Exception{
   List<Object> out=new ArrayList<>();List<Person<Object>> chosen=new ArrayList<>();int waiting=0;
@@ -88,14 +120,18 @@ final class Friends {
 
  // ---- TikTok's own requests
  private static String text(Object o,String getter){try{Object v=o==null?null:Bridge.call(o,getter);return v==null?"":v.toString();}catch(Throwable t){return "";}}
- private static List<Person<Object>> load()throws Exception{
+ /** Adds the next page of people. False if TikTok gave nobody new. */
+ private static boolean more(String from)throws Exception{
   Field f=Class.forName("com.ss.android.ugc.aweme.relation.api.MafUserApiService",true,Bridge.context.getClassLoader()).getDeclaredField("LIZIZ");f.setAccessible(true);Object api=f.get(null);
   Method m=null;for(Method k:api.getClass().getDeclaredMethods())if(k.getName().equals("LIZIZ")&&k.getParameterTypes().length==12)m=k;if(m==null)throw new NoSuchMethodException("people");m.setAccessible(true);
-  Object r=Followers.await(m.invoke(api,5,PEOPLE,null,null,null,null,null,null,0,false,null,null));
-  List<Person<Object>> out=new ArrayList<>();Set<String> seen=new HashSet<>();
+  Object r=Followers.await(m.invoke(api,5,PEOPLE,from,null,null,null,null,null,0,false,null,null));
+  Set<String> known=new HashSet<>();for(Person<Object> p:people)known.add(p.uid);int before=people.size();
   for(String list:new String[]{"userList","depUserList"}){Object v;try{v=Followers.field(r,list);}catch(NoSuchFieldException e){continue;}if(!(v instanceof List))continue;
-   for(Object u:(List<?>)v){Person<Object> p=new Person<>();p.uid=text(u,"getUid");p.sec=text(u,"getSecUid");if(p.uid.isEmpty()||p.sec.isEmpty()||!seen.add(p.uid))continue;try{p.story=((Number)Bridge.call(u,"getStoryStatus")).intValue()>0;}catch(Throwable ignored){}out.add(p);}}
-  android.util.Log.i("AISkip","Friends people="+out.size());return out;
+   for(Object u:(List<?>)v){Person<Object> p=new Person<>();p.uid=text(u,"getUid");p.sec=text(u,"getSecUid");if(p.uid.isEmpty()||p.sec.isEmpty()||!known.add(p.uid))continue;try{p.story=((Number)Bridge.call(u,"getStoryStatus")).intValue()>0;}catch(Throwable ignored){}people.add(p);}}
+  String next=null;try{Object t=Followers.field(r,"nextPageToken"),h=Followers.field(r,"hasMore");if(Boolean.TRUE.equals(h)&&t!=null&&!t.toString().isEmpty()&&!t.toString().equals(from))next=t.toString();}catch(NoSuchFieldException e){warn("pages",e);}
+  // A page with nobody new ends the list, otherwise a looping answer would be asked for again and again.
+  token=people.size()>before?next:null;
+  android.util.Log.i("AISkip","Friends people="+people.size()+" more="+(token!=null));return people.size()>before;
  }
  private static void keep(Person<Object> p,Object list){if(list instanceof List)for(Object v:(List<?>)list)if(v!=null&&text(v,"getAid").matches("[0-9]{5,25}"))p.ready.add(v);}
  /** The request TikTok makes when a profile opens. */

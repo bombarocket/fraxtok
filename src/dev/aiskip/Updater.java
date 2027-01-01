@@ -10,8 +10,8 @@ import java.util.regex.*;
 
 /** Lightweight update checker backed by GitHub Releases (version.json). */
 final class Updater {
- static final int MOD_BUILD=48;
- static final String MOD_VERSION="v47.1";
+ static final int MOD_BUILD=49;
+ static final String MOD_VERSION="v47.2";
  /** The build the What's New window describes. A small fix does not open it again. */
  static final int NOTES_BUILD=45;
  static final String DEFAULT_URL="https://raw.githubusercontent.com/bombarocket/fraxtok/main/version.json";
