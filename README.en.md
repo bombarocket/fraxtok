@@ -46,12 +46,12 @@ Detected ads are skipped automatically by default; tap "Undo" if a skip was wron
 
 Mod Settings → "Feed filters": hide videos labeled as AI-generated, shorter or longer than you want, or by chosen authors. Full counts and publication times are there too. If the filters would empty a whole page, the mod keeps it.
 
+When a video is paused, “Text” copies what is on screen, the speech and the caption, and “Part 2” opens the next part by the same author. You can go back to the last video after the feed refreshes. Scrolling with volume or headset keys is off by default.
+
 ## History and followers
 
 In the mod settings; both stay on the phone:
 
-- Paused video: “Text” copies what is on screen, the speech and the caption; “Part 2” opens the next part by the same author.
-- Going back to the last video after the feed refreshes, and scrolling with volume or headset keys (off by default).
 - Watch history: search by caption words or handle, up to 5000 videos. Off until you turn it on.
 - Followers: who left the list since the last check and who doesn't follow back. Lists are requested from TikTok only when you tap "Check now", up to 3000 people. A person can also vanish without unfollowing, for example when the account is deleted.
 

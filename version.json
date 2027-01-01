@@ -1,14 +1,14 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v47.2/FraxTok-47.9.3.apk",
-  "sha256": "9544C225E25BF3E58A051A86E6F697D7C490841D1273CF816A42331D769681B0",
-  "build": 49,
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v48/FraxTok-47.9.3.apk",
+  "sha256": "E241C917CCC5391F3790A8659FD677B0DD96AADFCF8669B757C22628E26E9F2B",
+  "build": 50,
   "minBuild": 47,
-  "version": "v47.2",
-  "notes": "Во вкладке «Друзья» больше историй и роликов знакомых, при обновлении сначала новые люди. / The Friends tab shows more stories and videos of people you may know, new people first.",
-  "patchUrl": "https://github.com/bombarocket/fraxtok/releases/download/v47.2/FraxTok-v47.2-module.gz",
+  "version": "v48",
+  "notes": "Текст из видео и «Часть 2» на паузе, возврат ролика после обновления ленты, листание кнопками громкости, закрытие баннеров на весь ролик. / Text from a video and Part 2 on pause, back to the last video after a refresh, scrolling with volume keys, covers for banners that stay the whole video.",
+  "patchUrl": "https://github.com/bombarocket/fraxtok/releases/download/v48/FraxTok-v48-module.gz",
   "patchAbi": 2,
-  "patchSize": 343787,
-  "patchSha256": "a04137a9df26015e651fa67e999ddb5dbe21787614fc7f2ab97cd5305a558561",
-  "patchSig": "30450220429193f993df3b67e433a83d16ba64f8587fce425613f15e1c952408298a1943022100e17a35f3ed4245f0c0c777c61dcaf8008c144e182e2754774f392d3b176a1a6b",
+  "patchSize": 369577,
+  "patchSha256": "dc158dcf2b33cb2cbb7bb16dffa68ac224b1029633c5abe5cb6d8abd199dc399",
+  "patchSig": "304502205204df04b8060542d9df9bd847fdf87fd13ff2a332ff7dd4eac8f7560f2df199022100956e9ae05dfb09855f57ae4448b27b09e0c77cb07d888c8068a794e19322b73b",
   "supportUrl": "https://t.me/fraxtok"
 }
