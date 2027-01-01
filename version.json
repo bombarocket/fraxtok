@@ -1,14 +1,14 @@
 {
-  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v47/FraxTok-47.9.3.apk",
-  "sha256": "E0ADFA465E8ABDC34C6A47B2CCF26F3BF494734B1719CB153373AB22C0E75567",
-  "build": 47,
+  "apkUrl": "https://github.com/bombarocket/fraxtok/releases/download/v47.1/FraxTok-47.9.3.apk",
+  "sha256": "3F59CECF05BE6C3DB2321D233CEF6468E9D91AD6D0309DB4FD19A0B7747489DF",
+  "build": 48,
   "minBuild": 47,
-  "version": "v47",
-  "notes": "Вкладка «Друзья» с роликами знакомых листается как лента, в историях есть кнопка «Скачать». / The Friends tab with people you may know scrolls as a feed, stories have a save button.",
-  "patchUrl": "https://github.com/bombarocket/fraxtok/releases/download/v47/FraxTok-v47-module.gz",
+  "version": "v47.1",
+  "notes": "Экспорт переписки с реакциями, ответами и стикерами. Если TikTok не смог скачать видео, мод пробует сам. / Chat export with reactions, replies and stickers. If TikTok fails to save a video, the mod tries itself.",
+  "patchUrl": "https://github.com/bombarocket/fraxtok/releases/download/v47.1/FraxTok-v47.1-module.gz",
   "patchAbi": 2,
-  "patchSize": 330508,
-  "patchSha256": "628660b3c7a8a78c8e2073e72556d5ee6a5e64b6072f3805b3ac73a84a388769",
-  "patchSig": "3046022100b45d82725cc45a897adf56dc203060b6b21bcc439d7fe50f6bdba1c598198fd0022100b7c1568978f7b9306e64f6dcaaa041ff646841bfbaebbf054ff7d5fa4347e8a6",
+  "patchSize": 342516,
+  "patchSha256": "d8269967ddf4ee0c0cad69ced949447f23f7f3be619b1a5348d35340ee157f68",
+  "patchSig": "30450221009891f78919887052340519731a9d81def412d1bff0bfde54d7c9fd68f45c6f2a02207d6c879fac347fb84aff783ce03bf4413f367f50759c2750337871eb372f9c4c",
   "supportUrl": "https://t.me/fraxtok"
 }
