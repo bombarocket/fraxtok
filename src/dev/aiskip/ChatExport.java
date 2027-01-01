@@ -269,11 +269,23 @@ final class ChatExport {
   File contacts=new File(dir,"db_im_contact-"+me);
   if(contacts.exists())try(SQLiteDatabase c=SQLiteDatabase.openDatabase(contacts.getPath(),null,SQLiteDatabase.OPEN_READONLY);Cursor q=c.rawQuery("select UID,UNIQUE_ID,NICK_NAME from IM_USER_BASE_INFO where UID in (?,?)",new String[]{conv.split(":")[2],conv.split(":")[3]})){
    while(q.moveToNext()){String h=q.getString(1);names.put(q.getLong(0),h!=null&&!h.isEmpty()?"@"+h:q.getString(2));}}
+  // Newer messages keep their body in content_pb; it is read only when there is no text to avoid loading every blob.
+  List<String[]> raw=msgQuery(me,"select sender,created_time,type,content,msg_uuid,msg_server_id,scene,case when length(ifnull(content,''))<12 then hex(content_pb) end from msg where conversation_id=? and ifnull(deleted,0)=0 order by created_time desc, rowid desc limit ?",new String[]{conv,count==0?"-1":Integer.toString(count)});
+  Map<String,List<ChatRich.Reaction>> reactions=new HashMap<>();Map<String,String[]> quotes=new HashMap<>();
+  try{for(String[] r:msgQuery(me,"select msg_uuid,key,sender,create_time from msg_property_new where conversation_id=? and ifnull(deleted,0)=0 order by create_time",new String[]{conv})){
+   String e=ChatRich.emoji(r[1]);if(e==null)continue;List<ChatRich.Reaction> l=reactions.get(r[0]);if(l==null)reactions.put(r[0],l=new ArrayList<>());l.add(new ChatRich.Reaction(e,name(names,r[2],me),number(r[3])*1000));}
+  }catch(Exception e){android.util.Log.w("AISkip","Chat export reactions: "+e.getClass().getSimpleName());}
+  try{for(String[] r:msgQuery(me,"select uuid,value from message_kv where conversation_id=? and key like 'ref\\_%' escape '\\'",new String[]{conv})){String[] q=ChatRich.quote(r[1]);if(q!=null)quotes.put(r[0],q);}
+  }catch(Exception e){android.util.Log.w("AISkip","Chat export quotes: "+e.getClass().getSimpleName());}
   List<ChatArchive.Row> msgs=new ArrayList<>();
-  for(String[] r:msgQuery(me,"select sender,created_time,type,content from msg where conversation_id=? and ifnull(deleted,0)=0 order by created_time desc, rowid desc limit ?",new String[]{conv,count==0?"-1":Integer.toString(count)})){
-   long sender=Long.parseLong(r[0]);
-   String author=names.get(sender);
-   msgs.add(new ChatArchive.Row(Long.parseLong(r[1]),author==null?r[0]:author,label(Integer.parseInt(r[2]),r[3]),sender==myUid));
+  for(String[] r:raw){
+   long sender=number(r[0]);int type=(int)number(r[2]);
+   if(ChatRich.hidden(type,r[3]))continue;
+   ChatRich.Extra x=new ChatRich.Extra();String text;
+   try{text=ChatRich.read(type,r[6],r[3],ChatRich.hex(r[7]),x);}catch(RuntimeException e){text=label(type,r[3]);}
+   String[] q=quotes.get(r[4]);if(q!=null){x.replyFrom=q[0]==null?null:name(names,q[0],me);x.replyText=q[1];}
+   List<ChatRich.Reaction> l=reactions.get(r[4]);if(l!=null)x.reactions.addAll(l);
+   msgs.add(new ChatArchive.Row(number(r[1]),name(names,r[0],null),text,sender==myUid,null,x));
   }
   if(msgs.isEmpty())return null;
   java.util.Collections.reverse(msgs);
@@ -282,6 +294,10 @@ final class ChatExport {
   String partner=names.get(Long.parseLong(other));
   return new ChatFiles.Chat(partner==null||partner.isEmpty()?other:partner,msgs,false,0,false);
  }
+
+ private static long number(String s){try{return Long.parseLong(s);}catch(RuntimeException e){return 0;}}
+ /** "me" stands for the owner of the phone, as in the JSON file. */
+ private static String name(Map<Long,String> names,String uid,String me){if(uid.equals(me))return "me";String n=names.get(number(uid));return n==null||n.isEmpty()?uid:n;}
 
  /** Text for one message: plain text when there is some, otherwise a short label for the kind of message. */
  static String label(int type,String content){

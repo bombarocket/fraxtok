@@ -30,8 +30,10 @@ final class ChatArchive {
   final String from,text;
   final boolean mine;
   final String displayDate;
-  Row(long t,String f,String x,boolean m){this(t,f,x,m,null);}
-  Row(long t,String f,String x,boolean m,String d){time=t;from=f;text=x;mine=m;displayDate=d;}
+  final ChatRich.Extra extra;
+  Row(long t,String f,String x,boolean m){this(t,f,x,m,null,null);}
+  Row(long t,String f,String x,boolean m,String d){this(t,f,x,m,d,null);}
+  Row(long t,String f,String x,boolean m,String d,ChatRich.Extra e){time=t;from=f;text=x;mine=m;displayDate=d;extra=e;}
  }
  static final class Result {
   final List<Choice> chats=new ArrayList<>();
